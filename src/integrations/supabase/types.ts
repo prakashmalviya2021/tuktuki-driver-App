@@ -41,6 +41,157 @@ export type Database = {
         }
         Relationships: []
       }
+      bank_details: {
+        Row: {
+          account_number: string
+          bank_name: string
+          holder_name: string
+          ifsc: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          account_number: string
+          bank_name: string
+          holder_name: string
+          ifsc: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          account_number?: string
+          bank_name?: string
+          holder_name?: string
+          ifsc?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bank_details_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      driver_documents: {
+        Row: {
+          created_at: string
+          document_number: string | null
+          document_type: Database["public"]["Enums"]["doc_type"]
+          driver_id: string
+          expiry_date: string | null
+          file_url: string | null
+          id: string
+          rejection_reason: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          document_number?: string | null
+          document_type: Database["public"]["Enums"]["doc_type"]
+          driver_id: string
+          expiry_date?: string | null
+          file_url?: string | null
+          id?: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          document_number?: string | null
+          document_type?: Database["public"]["Enums"]["doc_type"]
+          driver_id?: string
+          expiry_date?: string | null
+          file_url?: string | null
+          id?: string
+          rejection_reason?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      driver_profiles: {
+        Row: {
+          created_at: string
+          custom_fields: Json
+          duty_status: string
+          frozen_until: string | null
+          fuel_type: string | null
+          ignored_dispatches: number
+          is_locked: boolean
+          is_verified: boolean
+          latitude: number | null
+          lock_reason: string | null
+          longitude: number | null
+          registration_year: number | null
+          terms_accepted: boolean
+          updated_at: string
+          user_id: string
+          vehicle_category: string | null
+          vehicle_make: string | null
+          vehicle_model: string | null
+          vehicle_number: string | null
+          vehicle_subtype: string | null
+        }
+        Insert: {
+          created_at?: string
+          custom_fields?: Json
+          duty_status?: string
+          frozen_until?: string | null
+          fuel_type?: string | null
+          ignored_dispatches?: number
+          is_locked?: boolean
+          is_verified?: boolean
+          latitude?: number | null
+          lock_reason?: string | null
+          longitude?: number | null
+          registration_year?: number | null
+          terms_accepted?: boolean
+          updated_at?: string
+          user_id: string
+          vehicle_category?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_number?: string | null
+          vehicle_subtype?: string | null
+        }
+        Update: {
+          created_at?: string
+          custom_fields?: Json
+          duty_status?: string
+          frozen_until?: string | null
+          fuel_type?: string | null
+          ignored_dispatches?: number
+          is_locked?: boolean
+          is_verified?: boolean
+          latitude?: number | null
+          lock_reason?: string | null
+          longitude?: number | null
+          registration_year?: number | null
+          terms_accepted?: boolean
+          updated_at?: string
+          user_id?: string
+          vehicle_category?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_number?: string | null
+          vehicle_subtype?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       drivers: {
         Row: {
           aadhar_url: string | null
@@ -125,6 +276,168 @@ export type Database = {
         }
         Relationships: []
       }
+      fare_settings: {
+        Row: {
+          base_fare: number
+          category: string
+          commission_pct: number
+          label: string
+          per_km: number
+          updated_at: string
+        }
+        Insert: {
+          base_fare: number
+          category: string
+          commission_pct?: number
+          label: string
+          per_km: number
+          updated_at?: string
+        }
+        Update: {
+          base_fare?: number
+          category?: string
+          commission_pct?: number
+          label?: string
+          per_km?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      form_field_config: {
+        Row: {
+          created_at: string
+          field_key: string
+          field_type: string
+          id: string
+          is_active: boolean
+          is_custom: boolean
+          is_required: boolean
+          label_en: string
+          label_hi: string | null
+          options: Json
+          sort_order: number
+          step: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          field_key: string
+          field_type?: string
+          id?: string
+          is_active?: boolean
+          is_custom?: boolean
+          is_required?: boolean
+          label_en: string
+          label_hi?: string | null
+          options?: Json
+          sort_order?: number
+          step?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          field_key?: string
+          field_type?: string
+          id?: string
+          is_active?: boolean
+          is_custom?: boolean
+          is_required?: boolean
+          label_en?: string
+          label_hi?: string | null
+          options?: Json
+          sort_order?: number
+          step?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ledger: {
+        Row: {
+          account: string
+          amount: number
+          created_at: string
+          id: string
+          kind: string
+          note: string | null
+          trip_id: string | null
+          user_id: string | null
+        }
+        Insert: {
+          account?: string
+          amount: number
+          created_at?: string
+          id?: string
+          kind: string
+          note?: string | null
+          trip_id?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          account?: string
+          amount?: number
+          created_at?: string
+          id?: string
+          kind?: string
+          note?: string | null
+          trip_id?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          created_at: string
+          dob: string | null
+          emergency_phone: string | null
+          first_name: string
+          gender: string | null
+          id: string
+          last_name: string
+          phone: string
+          photo_path: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          dob?: string | null
+          emergency_phone?: string | null
+          first_name?: string
+          gender?: string | null
+          id: string
+          last_name?: string
+          phone: string
+          photo_path?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          dob?: string | null
+          emergency_phone?: string | null
+          first_name?: string
+          gender?: string | null
+          id?: string
+          last_name?: string
+          phone?: string
+          photo_path?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       rides: {
         Row: {
           created_at: string
@@ -185,6 +498,146 @@ export type Database = {
           },
         ]
       }
+      trips: {
+        Row: {
+          created_at: string
+          distance_km: number
+          driver_id: string | null
+          driver_travelled_km: number
+          drop_address: string
+          drop_changes: Json
+          drop_lat: number | null
+          drop_lng: number | null
+          fare: number
+          id: string
+          otp: string
+          payment_mode: string
+          payment_status: string
+          pickup_address: string
+          pickup_lat: number | null
+          pickup_lng: number | null
+          rider_id: string
+          sos_at: string | null
+          sos_lat: number | null
+          sos_lng: number | null
+          sos_triggered: boolean
+          status: string
+          updated_at: string
+          vehicle_category: string
+        }
+        Insert: {
+          created_at?: string
+          distance_km?: number
+          driver_id?: string | null
+          driver_travelled_km?: number
+          drop_address: string
+          drop_changes?: Json
+          drop_lat?: number | null
+          drop_lng?: number | null
+          fare: number
+          id?: string
+          otp?: string
+          payment_mode?: string
+          payment_status?: string
+          pickup_address: string
+          pickup_lat?: number | null
+          pickup_lng?: number | null
+          rider_id: string
+          sos_at?: string | null
+          sos_lat?: number | null
+          sos_lng?: number | null
+          sos_triggered?: boolean
+          status?: string
+          updated_at?: string
+          vehicle_category: string
+        }
+        Update: {
+          created_at?: string
+          distance_km?: number
+          driver_id?: string | null
+          driver_travelled_km?: number
+          drop_address?: string
+          drop_changes?: Json
+          drop_lat?: number | null
+          drop_lng?: number | null
+          fare?: number
+          id?: string
+          otp?: string
+          payment_mode?: string
+          payment_status?: string
+          pickup_address?: string
+          pickup_lat?: number | null
+          pickup_lng?: number | null
+          rider_id?: string
+          sos_at?: string | null
+          sos_lat?: number | null
+          sos_lng?: number | null
+          sos_triggered?: boolean
+          status?: string
+          updated_at?: string
+          vehicle_category?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trips_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "trips_rider_id_fkey"
+            columns: ["rider_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_wallets: {
+        Row: {
+          balance: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          balance?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          balance?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_wallets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           created_at: string
@@ -218,6 +671,30 @@ export type Database = {
           id?: string
           last_name?: string
           phone?: string
+        }
+        Relationships: []
+      }
+      vehicle_catalog: {
+        Row: {
+          category: string
+          id: string
+          make: string
+          model: string
+          subtype: string
+        }
+        Insert: {
+          category: string
+          id?: string
+          make: string
+          model: string
+          subtype: string
+        }
+        Update: {
+          category?: string
+          id?: string
+          make?: string
+          model?: string
+          subtype?: string
         }
         Relationships: []
       }
@@ -264,10 +741,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      has_role: {
+        Args: {
+          _role: Database["public"]["Enums"]["app_role"]
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      set_my_duty: {
+        Args: { _lat: number; _lng: number; _status: string }
+        Returns: undefined
+      }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "driver" | "rider"
+      doc_type:
+        | "Driving License"
+        | "RC"
+        | "Insurance"
+        | "Aadhaar"
+        | "PAN"
+        | "Fitness"
+        | "Permit"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -394,6 +889,17 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "driver", "rider"],
+      doc_type: [
+        "Driving License",
+        "RC",
+        "Insurance",
+        "Aadhaar",
+        "PAN",
+        "Fitness",
+        "Permit",
+      ],
+    },
   },
 } as const
