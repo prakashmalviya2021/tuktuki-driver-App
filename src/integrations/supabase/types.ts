@@ -757,7 +757,7 @@ export type Database = {
     }
     Functions: {
       add_change_to_rider_wallet: {
-        Args: { _amount: number; _trip_id: string }
+        Args: { _amount: number; _driver_id: string; _trip_id: string }
         Returns: undefined
       }
       has_role: {
