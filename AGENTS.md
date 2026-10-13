@@ -8,3 +8,8 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Auth uses phone + password via synthetic `<phone>@tuktuki.local` emails; profile/role/wallet rows are created by the `handle_new_user` trigger — why: users must not need a real email.
+- Roles live only in `user_roles` checked via `has_role()`; signup can only grant rider/driver — why: prevents privilege escalation.
+- All storage buckets are private, files stored under `<user_id>/...`, shown via signed URLs — why: workspace blocks public buckets and documents are sensitive.
+- Wallet balances and `ledger` are never written from the client; only security-definer SQL functions move money — why: keeps ledger append-only and balances atomic.
