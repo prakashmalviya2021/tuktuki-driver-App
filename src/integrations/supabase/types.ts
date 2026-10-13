@@ -756,6 +756,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      add_change_to_rider_wallet: {
+        Args: { _amount: number; _trip_id: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
