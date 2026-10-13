@@ -16,3 +16,4 @@
 - Public home and signup use loader-backed public configuration; signup fields are driven by active form rules — why: paused fields must be hidden and excluded from validation.
 - Driver onboarding is saved atomically through an authenticated server function calling a service-role-only SQL operation after verifying the driver role — why: drivers must never gain general write access to verification or duty status.
 - Use one root auth subscriber and shared language provider — why: session changes and language selection must stay consistent across pages.
+- Money moves (e.g. change adjuster) are service-role-only SQL functions called from authenticated server functions after verifying the caller — why: signed-in users must not call security-definer money functions directly.
