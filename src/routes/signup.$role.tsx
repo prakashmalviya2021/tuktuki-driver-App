@@ -1,0 +1,7 @@
+import { createFileRoute, notFound } from '@tanstack/react-router';
+import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
+import { getSignupData } from '@/lib/onboarding.functions';
+import { SignupForm } from '@/components/signup-form';
+const signupOptions=queryOptions({queryKey:['signup-data'],queryFn:()=>getSignupData(),staleTime:30_000});
+export const Route=createFileRoute('/signup/$role')({beforeLoad:({params})=>{if(params.role!=='rider'&&params.role!=='driver')throw notFound();},loader:({context})=>context.queryClient.ensureQueryData(signupOptions),head:({params})=>({meta:[{title:`${params.role==='driver'?'Driver':'Rider'} signup · Tuktuki`},{name:'description',content:`Create your Tuktuki ${params.role} account with your mobile number.`},{property:'og:title',content:`Join Tuktuki as a ${params.role}`},{property:'og:description',content:'Your local journeys start with Tuktuki.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}),component:SignupPage});
+function SignupPage(){const {data}=useSuspenseQuery(signupOptions);const {role}=Route.useParams();if(role!=='driver'&&role!=='rider')return null;return <main className="page-container"><SignupForm role={role} data={data}/></main>;}
