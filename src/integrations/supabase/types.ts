@@ -20,24 +20,39 @@ export type Database = {
           created_at: string
           destination_link: string | null
           id: number
+          sort_order: number
           status: string | null
           target_app: string | null
+          target_city: string | null
+          target_latitude: number | null
+          target_longitude: number | null
+          target_radius_km: number
         }
         Insert: {
           banner_url: string
           created_at?: string
           destination_link?: string | null
           id?: number
+          sort_order?: number
           status?: string | null
           target_app?: string | null
+          target_city?: string | null
+          target_latitude?: number | null
+          target_longitude?: number | null
+          target_radius_km?: number
         }
         Update: {
           banner_url?: string
           created_at?: string
           destination_link?: string | null
           id?: number
+          sort_order?: number
           status?: string | null
           target_app?: string | null
+          target_city?: string | null
+          target_latitude?: number | null
+          target_longitude?: number | null
+          target_radius_km?: number
         }
         Relationships: []
       }
