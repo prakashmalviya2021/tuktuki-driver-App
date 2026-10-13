@@ -1,0 +1,2 @@
+DROP POLICY "ads read" ON public.advertisements;
+CREATE POLICY "ads read" ON public.advertisements FOR SELECT TO anon,authenticated USING (CASE WHEN status='active' THEN true WHEN auth.uid() IS NULL THEN false ELSE public.has_role(auth.uid(),'admin') END);
