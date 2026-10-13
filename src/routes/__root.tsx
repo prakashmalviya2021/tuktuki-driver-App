@@ -13,6 +13,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { LanguageProvider } from '@/components/language';
+import { AdVisibilityProvider } from '@/components/ad-visibility';
 import { SiteHeader } from '@/components/site-header';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -125,7 +126,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider><SiteHeader signedIn={signedIn}/><Outlet /></LanguageProvider>
+      <LanguageProvider><AdVisibilityProvider><SiteHeader signedIn={signedIn}/><Outlet /></AdVisibilityProvider></LanguageProvider>
     </QueryClientProvider>
   );
 }

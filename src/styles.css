@@ -197,7 +197,7 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
 .moving-road {height:150px;margin-top:28px;overflow:hidden;position:relative;background:linear-gradient(to bottom,transparent 82%,var(--road-surface) 82%);}
 .moving-road:after {content:'';position:absolute;bottom:7px;left:0;width:100%;border-bottom:2px dashed var(--road-marking);}
 .vehicle-convoy {display:flex;width:200%;height:100%;align-items:end;animation:drive 5s linear infinite;}
-.vehicle-convoy img {width:50%;flex:none;height:auto;padding:0 10px 15px;}
+.vehicle-convoy>img {width:50%;flex:none;height:auto;padding:0 10px 15px;}
 .vehicle-labels {display:grid;grid-template-columns:repeat(5,1fr);text-align:center;font-size:11px;font-weight:600;margin-top:12px;color:var(--muted-foreground);}
 @keyframes drive {from {transform:translateX(-50%);}to {transform:translateX(0);}}
 .join-band {background:var(--muted);padding:35px max(56px,calc((100vw - 1168px)/2));display:flex;align-items:center;justify-content:space-between;gap:25px;}
@@ -247,3 +247,7 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
  .page-container {padding:24px 22px 65px;}.signup-layout {grid-template-columns:1fr;gap:25px;}.signup-aside {padding:0;}.signup-aside h1 {font-size:30px;margin:12px 0;}.signup-aside p {font-size:13px;margin:0;}.signup-trust {display:none;}.step-list {margin:5px 0 25px;}.completion h1 {font-size:30px;}.auth-page {padding-top:40px;}
 }
 @media(prefers-reduced-motion:reduce){.vehicle-convoy {animation:none;transform:none;}* {scroll-behavior:auto!important;}}
+.convoy-ad {flex:none;display:flex;align-items:center;height:100%;padding:0 20px 18px;}
+.convoy-ad img {height:90px;width:auto;max-width:260px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:var(--card);}
+.admin-link {font-size:10px;color:var(--muted-foreground);opacity:.7;text-decoration:underline;}
+.admin-link:hover {opacity:1;}

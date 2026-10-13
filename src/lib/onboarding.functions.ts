@@ -9,7 +9,7 @@ export const getSignupData = createServerFn({ method: 'GET' }).handler(async () 
   const url = process.env['SUPABASE_URL'];
   if (!key || !url) throw new Error('Signup connection unavailable');
   const client = createClient<Database>(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => { const headers = new Headers(init?.headers); if (key.startsWith('sb_') && headers.get('Authorization') === `Bearer ${key}`) headers.delete('Authorization'); headers.set('apikey', key); return fetch(input, { ...init, headers }); } } });
-  const [fields, catalog, ads] = await Promise.all([client.from('form_field_config').select('*').order('sort_order'), client.from('vehicle_catalog').select('*').order('make').range(0,999), client.from('advertisements').select('id,banner_url,destination_link,target_app').eq('status','active').order('created_at',{ascending:false}).limit(8)]);
+  const [fields, catalog, ads] = await Promise.all([client.from('form_field_config').select('*').order('sort_order'), client.from('vehicle_catalog').select('*').order('make').range(0,999), client.from('advertisements').select('id,banner_url,destination_link,target_app,target_city,target_latitude,target_longitude,target_radius_km').eq('status','active').order('sort_order').order('created_at',{ascending:false})]);
   if (fields.error || catalog.error || ads.error) throw new Error('Unable to load signup details. Please try again.');
   return { fields: fields.data ?? [], catalog: catalog.data ?? [], ads: ads.data ?? [] };
 });
