@@ -13,3 +13,6 @@
 - Roles live only in `user_roles` checked via `has_role()`; signup can only grant rider/driver — why: prevents privilege escalation.
 - All storage buckets are private, files stored under `<user_id>/...`, shown via signed URLs — why: workspace blocks public buckets and documents are sensitive.
 - Wallet balances and `ledger` are never written from the client; only security-definer SQL functions move money — why: keeps ledger append-only and balances atomic.
+- Public home and signup use loader-backed public configuration; signup fields are driven by active form rules — why: paused fields must be hidden and excluded from validation.
+- Driver onboarding is saved atomically through an authenticated server function calling a service-role-only SQL operation after verifying the driver role — why: drivers must never gain general write access to verification or duty status.
+- Use one root auth subscriber and shared language provider — why: session changes and language selection must stay consistent across pages.

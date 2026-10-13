@@ -752,7 +752,14 @@ export type Database = {
         Args: { _lat: number; _lng: number; _status: string }
         Returns: undefined
       }
-      submit_driver_onboarding: { Args: { payload: Json }; Returns: undefined }
+      submit_driver_onboarding: {
+        Args: { driver_user_id: string; payload: Json }
+        Returns: undefined
+      }
+      submit_driver_onboarding_internal: {
+        Args: { payload: Json }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "driver" | "rider"
