@@ -6,7 +6,7 @@ export function phoneEmail(phone: string) {
 }
 export function vehicleYearAllowed(year: number, currentYear: number) { return Number.isInteger(year) && year >= currentYear - 10 && year <= currentYear; }
 export function missingFields(fields: SignupField[], values: Record<string, string>) { return fields.filter(f => f.is_active && f.is_required && !values[f.field_key]?.trim()); }
-export const documentGroups = [
+export const documentGroups: { type:'RC'|'Aadhaar'|'Driving License'|'Insurance'|'PAN'|'Fitness'|'Permit';file?:string;number?:string;expiry?:string }[] = [
   { type: 'RC' as const, file: 'rc_photo' },
   { type: 'Aadhaar' as const, file: 'aadhaar_photo', number: 'aadhaar_number' },
   { type: 'Driving License' as const, file: 'dl_photo', number: 'dl_number', expiry: 'dl_expiry' },
