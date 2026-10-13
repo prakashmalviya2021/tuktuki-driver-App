@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -120,11 +120,12 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const router=useRouter();
-  useEffect(()=>{const {data}=supabase.auth.onAuthStateChange(event=>{if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event))return;void router.invalidate();if(event!=='SIGNED_OUT')void queryClient.invalidateQueries();});return ()=>data.subscription.unsubscribe();},[router,queryClient]);
+  const [signedIn,setSignedIn]=useState(false);
+  useEffect(()=>{void supabase.auth.getUser().then(({data})=>setSignedIn(Boolean(data.user)));const {data}=supabase.auth.onAuthStateChange((event,session)=>{if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event))return;setSignedIn(Boolean(session));void router.invalidate();if(event!=='SIGNED_OUT')void queryClient.invalidateQueries();});return ()=>data.subscription.unsubscribe();},[router,queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider><SiteHeader /><Outlet /></LanguageProvider>
+      <LanguageProvider><SiteHeader signedIn={signedIn}/><Outlet /></LanguageProvider>
     </QueryClientProvider>
   );
 }
