@@ -2,7 +2,8 @@
 - [x] Phase 1 — database, roles, storage (private buckets), security rules
 - [x] Phase 2 — home page, moving vehicles, English/Hindi, exact slogan, rider/driver signup forms and secure submission
 - [x] Phase 2 activation — email sign-in enabled, admin account seeded
-- [ ] Phase 3 — admin panel: unlimited ad CMS upload/delete with city+radius, fares/commission, field configurator, broadcast, complaints, 50/50 doc review with zoom, SOS
+- [x] Phase 3 admin: ad manager, fares/commission, form rules controller, 50/50 document review
+- [ ] Admin: broadcast notifications, complaints log, SOS alerts — next
 - [x] Ads: city + 50 km radius filter, ads inside vehicle animation, footer admin link + admin sign-in
 - [x] Admin account created with admin role
 - [ ] Phase 4 — booking, map (hides ads), trips, DOB code start, SOS siren, wallet, dues, ledger, penalties
