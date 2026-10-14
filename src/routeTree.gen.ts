@@ -17,6 +17,7 @@ import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAppRouteImport } from './routes/_authenticated/app'
 import { Route as SignupRoleRouteImport } from './routes/signup.$role'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin.index'
+import { Route as AuthenticatedAdminDocumentsRouteImport } from './routes/_authenticated/admin.documents'
 import { Route as AuthenticatedAdminFaresRouteImport } from './routes/_authenticated/admin.fares'
 import { Route as AuthenticatedAdminFieldsRouteImport } from './routes/_authenticated/admin.fields'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated/app.index'
@@ -62,6 +63,12 @@ const AuthenticatedAdminIndexRoute = AuthenticatedAdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AuthenticatedAdminRoute,
 } as any)
+const AuthenticatedAdminDocumentsRoute =
+  AuthenticatedAdminDocumentsRouteImport.update({
+    id: '/documents',
+    path: '/documents',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminFaresRoute = AuthenticatedAdminFaresRouteImport.update({
   id: '/fares',
   path: '/fares',
@@ -96,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AuthenticatedAdminRouteWithChildren
   '/app': typeof AuthenticatedAppRouteWithChildren
   '/signup/$role': typeof SignupRoleRoute
+  '/admin/documents': typeof AuthenticatedAdminDocumentsRoute
   '/admin/fares': typeof AuthenticatedAdminFaresRoute
   '/admin/fields': typeof AuthenticatedAdminFieldsRoute
   '/app/profile': typeof AuthenticatedAppProfileRoute
@@ -108,6 +116,7 @@ export interface FileRoutesByTo {
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/signup/$role': typeof SignupRoleRoute
+  '/admin/documents': typeof AuthenticatedAdminDocumentsRoute
   '/admin/fares': typeof AuthenticatedAdminFaresRoute
   '/admin/fields': typeof AuthenticatedAdminFieldsRoute
   '/app/profile': typeof AuthenticatedAppProfileRoute
@@ -124,6 +133,7 @@ export interface FileRoutesById {
   '/_authenticated/admin': typeof AuthenticatedAdminRouteWithChildren
   '/_authenticated/app': typeof AuthenticatedAppRouteWithChildren
   '/signup/$role': typeof SignupRoleRoute
+  '/_authenticated/admin/documents': typeof AuthenticatedAdminDocumentsRoute
   '/_authenticated/admin/fares': typeof AuthenticatedAdminFaresRoute
   '/_authenticated/admin/fields': typeof AuthenticatedAdminFieldsRoute
   '/_authenticated/app/profile': typeof AuthenticatedAppProfileRoute
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/app'
     | '/signup/$role'
+    | '/admin/documents'
     | '/admin/fares'
     | '/admin/fields'
     | '/app/profile'
@@ -152,6 +163,7 @@ export interface FileRouteTypes {
     | '/admin-login'
     | '/auth'
     | '/signup/$role'
+    | '/admin/documents'
     | '/admin/fares'
     | '/admin/fields'
     | '/app/profile'
@@ -167,6 +179,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin'
     | '/_authenticated/app'
     | '/signup/$role'
+    | '/_authenticated/admin/documents'
     | '/_authenticated/admin/fares'
     | '/_authenticated/admin/fields'
     | '/_authenticated/app/profile'
@@ -241,6 +254,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/documents': {
+      id: '/_authenticated/admin/documents'
+      path: '/documents'
+      fullPath: '/admin/documents'
+      preLoaderRoute: typeof AuthenticatedAdminDocumentsRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/fares': {
       id: '/_authenticated/admin/fares'
       path: '/fares'
@@ -280,12 +300,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedAdminRouteChildren {
+  AuthenticatedAdminDocumentsRoute: typeof AuthenticatedAdminDocumentsRoute
   AuthenticatedAdminFaresRoute: typeof AuthenticatedAdminFaresRoute
   AuthenticatedAdminFieldsRoute: typeof AuthenticatedAdminFieldsRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
 
 const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
+  AuthenticatedAdminDocumentsRoute: AuthenticatedAdminDocumentsRoute,
   AuthenticatedAdminFaresRoute: AuthenticatedAdminFaresRoute,
   AuthenticatedAdminFieldsRoute: AuthenticatedAdminFieldsRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
