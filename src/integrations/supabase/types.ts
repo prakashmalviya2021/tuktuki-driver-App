@@ -513,6 +513,67 @@ export type Database = {
           },
         ]
       }
+      trip_passes: {
+        Row: {
+          created_at: string
+          driver_id: string
+          trip_id: string
+        }
+        Insert: {
+          created_at?: string
+          driver_id: string
+          trip_id: string
+        }
+        Update: {
+          created_at?: string
+          driver_id?: string
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_passes_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: false
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      trip_ratings: {
+        Row: {
+          comment: string | null
+          created_at: string
+          driver_id: string
+          rider_id: string
+          stars: number
+          trip_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          driver_id: string
+          rider_id: string
+          stars: number
+          trip_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          driver_id?: string
+          rider_id?: string
+          stars?: number
+          trip_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "trip_ratings_trip_id_fkey"
+            columns: ["trip_id"]
+            isOneToOne: true
+            referencedRelation: "trips"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       trips: {
         Row: {
           created_at: string
@@ -756,10 +817,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_trip: { Args: { _trip_id: string }; Returns: undefined }
       add_change_to_rider_wallet: {
         Args: { _amount: number; _driver_id: string; _trip_id: string }
         Returns: undefined
       }
+      cancel_my_trip: { Args: { _trip_id: string }; Returns: undefined }
+      complete_cash_trip: { Args: { _trip_id: string }; Returns: undefined }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -767,8 +831,18 @@ export type Database = {
         }
         Returns: boolean
       }
+      my_driver_rating: { Args: never; Returns: Json }
+      pass_trip: { Args: { _trip_id: string }; Returns: undefined }
+      rate_trip: {
+        Args: { _comment: string; _stars: number; _trip_id: string }
+        Returns: undefined
+      }
       set_my_duty: {
         Args: { _lat: number; _lng: number; _status: string }
+        Returns: undefined
+      }
+      start_trip: {
+        Args: { _code: string; _trip_id: string }
         Returns: undefined
       }
       submit_driver_onboarding: {
@@ -779,6 +853,7 @@ export type Database = {
         Args: { payload: Json }
         Returns: undefined
       }
+      trip_party: { Args: { _trip_id: string }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "driver" | "rider"

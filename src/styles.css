@@ -295,3 +295,11 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
 .doc-canvas {height:460px;overflow:auto;background:var(--muted);display:flex;align-items:flex-start;justify-content:center;}
 .doc-canvas img {max-width:100%;transform-origin:top center;transition:transform .15s;}
 @media(max-width:760px){.split-review,.form-grid.three {grid-template-columns:1fr;}.doc-canvas {height:320px;}}
+.trip-card{border:1px solid var(--border);border-radius:1rem;padding:1rem;margin:.75rem 0;background:var(--card);display:grid;gap:.6rem}
+.trip-card.active{border-color:var(--primary);border-width:2px}
+.trip-head{display:flex;justify-content:space-between;align-items:center;font-size:1.05rem}
+.trip-route p{display:flex;gap:.4rem;align-items:flex-start;margin:.15rem 0}
+.trip-actions{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.cash-box{background:var(--muted);border-radius:.75rem;padding:.75rem;display:grid;gap:.5rem}
+.stars{display:flex;gap:.3rem;justify-content:center}
+.star-on{fill:var(--primary);color:var(--primary)}.star-off{color:var(--muted-foreground)}
