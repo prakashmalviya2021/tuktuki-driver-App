@@ -1,9 +1,33 @@
-import { useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, MapPin, Flag, Star, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
+import { currentPosition, roadRoute, type LatLng, type RoadRoute } from '@/lib/geo';
+const RideMap = lazy(() => import('@/components/ride-map'));
+
+// Live updates: any change to a trip I can see refreshes both phones instantly.
+export function useTripRealtime() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const ch = supabase.channel('trips-live').on('postgres_changes', { event: '*', schema: 'public', table: 'trips' }, () => {
+      for (const k of ['my-trips', 'driver-active', 'open-trips', 'trip-history']) void qc.invalidateQueries({ queryKey: [k] });
+    }).subscribe();
+    return () => { void supabase.removeChannel(ch); };
+  }, [qc]);
+}
+
+function useLiveRoute(from: LatLng | null, to: LatLng | null) {
+  const [r, setR] = useState<RoadRoute | null>(null);
+  const key = from && to ? `${from[0].toFixed(3)},${from[1].toFixed(3)}-${to[0].toFixed(4)},${to[1].toFixed(4)}` : '';
+  useEffect(() => { if (!from || !to) { setR(null); return; } let ok = true; void roadRoute(from, to).then(x => { if (ok) setR(x); }); return () => { ok = false; }; }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return r;
+}
+function TripMap(props: { pickup: LatLng | null; drop: LatLng | null; route?: LatLng[] | null; me?: LatLng | null; driver?: LatLng | null }) {
+  return <Suspense fallback={<div className="ride-map" />}><RideMap {...props} /></Suspense>;
+}
+const pt = (a: number | null, b: number | null): LatLng | null => (a != null && b != null ? [a, b] : null);
 
 type Party = { rider?: { name: string; phone: string } | null; driver?: { name: string; phone: string; vehicle?: string; model?: string; rating?: number | null; ratings?: number } | null; rider_has_dob?: boolean };
 const errText = (m: string, t: (e: string, h: string) => string) =>
@@ -19,7 +43,7 @@ function Route({ p, d }: { p: string; d: string }) {
   return <div className="trip-route"><p><MapPin size={14} /> {p}</p><p><Flag size={14} /> {d}</p></div>;
 }
 
-type Trip = { id: string; pickup_address: string; drop_address: string; fare: number; distance_km: number; vehicle_category: string; payment_mode: string; status: string; otp: string };
+type Trip = { id: string; pickup_address: string; drop_address: string; fare: number; distance_km: number; vehicle_category: string; payment_mode: string; status: string; otp: string; pickup_lat: number | null; pickup_lng: number | null; drop_lat: number | null; drop_lng: number | null };
 
 export function DriverRequests() {
   const { t } = useLanguage(); const qc = useQueryClient(); const [err, setErr] = useState(''); const [busy, setBusy] = useState('');
@@ -49,10 +73,17 @@ export function DriverRequests() {
 function DriverActive({ trip }: { trip: Trip }) {
   const { t } = useLanguage(); const qc = useQueryClient(); const party = useParty(trip.id); const [code, setCode] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [confirm, setConfirm] = useState(false);
   async function run(fn: string, args: object) { setErr(''); setBusy(true); const { error } = await supabase.rpc(fn as never, { _trip_id: trip.id, ...args } as never); setBusy(false); if (error) setErr(errText(error.message, t)); else { setConfirm(false); void qc.invalidateQueries({ queryKey: ['driver-active'] }); } }
-  const r = party.data?.rider;
+  const r = party.data?.rider; const [me, setMe] = useState<LatLng | null>(null);
+  useEffect(() => { let on = true; const tick = async () => { try { const p = await currentPosition(); if (!on) return; setMe(p); await supabase.rpc('update_my_location' as never, { _lat: p[0], _lng: p[1] } as never); } catch { /* gps off */ } }; void tick(); const id = setInterval(tick, 15000); return () => { on = false; clearInterval(id); }; }, []);
+  const pick = pt(trip.pickup_lat, trip.pickup_lng), drop = pt(trip.drop_lat, trip.drop_lng);
+  const live = useLiveRoute(trip.status === 'accepted' ? me : pick, trip.status === 'accepted' ? pick : drop);
+  const nav = (p: LatLng | null) => p ? `https://www.google.com/maps/dir/?api=1&destination=${p[0]},${p[1]}&travelmode=driving` : '#';
   return <div className="trip-card active">
     <div className="trip-head"><strong>{trip.status === 'accepted' ? t('Go to pickup', 'पिकअप पर जाएँ') : t('Ride in progress', 'सवारी जारी है')}</strong><b>₹{trip.fare}</b></div>
     <Route p={trip.pickup_address} d={trip.drop_address} />
+    {live && <p className="route-info">🛣️ {live.km.toFixed(1)} km · ⏱ {live.minutes} {t('min', 'मिनट')} {trip.status === 'accepted' ? t('to pickup', 'पिकअप तक') : t('to drop', 'ड्रॉप तक')}</p>}
+    <TripMap pickup={pick} drop={drop} route={live?.line} me={me} />
+    <a className="nav-link" href={nav(trip.status === 'accepted' ? pick : drop)} target="_blank" rel="noreferrer">🧭 {t('Open navigation', 'नेविगेशन खोलें')}</a>
     {r && <p><strong>{r.name || t('Rider', 'सवारी')}</strong> · <a href={`tel:${r.phone}`}><Phone size={14} /> {r.phone}</a></p>}
     {err && <div role="alert" className="form-error">{err}</div>}
     {trip.status === 'accepted' ? <><label className="field"><span>{t("Rider's confirmation code (birth day+month, e.g. 1411)", 'सवारी का कन्फर्मेशन कोड (जन्म दिन+महीना, जैसे 1411)')}</span><input inputMode="numeric" maxLength={4} value={code} onChange={e => setCode(e.target.value.replace(/\D/g, ''))} /></label>
@@ -62,23 +93,28 @@ function DriverActive({ trip }: { trip: Trip }) {
   </div>;
 }
 
-export function RiderActiveTrip() {
-  const { t } = useLanguage(); const qc = useQueryClient();
-  const trip = useQuery({ queryKey: ['my-trips'], queryFn: async () => {
+export function useRiderTrip() {
+  return useQuery({ queryKey: ['my-trips'], queryFn: async () => {
     const { data: u } = await supabase.auth.getUser();
     const { data } = await supabase.from('trips').select('*').eq('rider_id', u.user!.id).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (!data) return null;
     if (data.status === 'completed') { const { data: rt } = await supabase.from('trip_ratings' as never).select('trip_id').eq('trip_id', data.id).maybeSingle(); if (rt || sessionStorage.getItem('skip-rate-' + data.id)) return null; }
     else if (!['requested', 'accepted', 'in_progress'].includes(data.status)) return null;
     return data as Trip;
-  }, refetchInterval: 6000 });
+  }, refetchInterval: 10000 });
+}
+export function RiderActiveTrip() {
+  const qc = useQueryClient(); const trip = useRiderTrip();
   const tr = trip.data; if (!tr) return null;
   return <RiderCard trip={tr} refresh={() => void qc.invalidateQueries({ queryKey: ['my-trips'] })} />;
 }
 
 function RiderCard({ trip, refresh }: { trip: Trip; refresh: () => void }) {
   const { t } = useLanguage(); const party = useParty(trip.id); const [stars, setStars] = useState(0); const [comment, setComment] = useState(''); const [busy, setBusy] = useState(false);
-  const d = party.data?.driver;
+  const d = party.data?.driver; const pick = pt(trip.pickup_lat, trip.pickup_lng), drop = pt(trip.drop_lat, trip.drop_lng);
+  const loc = useQuery({ queryKey: ['driver-loc', trip.id], enabled: trip.status === 'accepted' || trip.status === 'in_progress', refetchInterval: 12000, queryFn: async () => { const { data } = await supabase.rpc('trip_driver_location' as never, { _trip_id: trip.id } as never); const j = data as { lat: number | null; lng: number | null } | null; return j ? pt(j.lat, j.lng) : null; } });
+  const live = useLiveRoute(trip.status === 'accepted' ? loc.data ?? null : trip.status === 'in_progress' ? pick : null, trip.status === 'accepted' ? pick : drop);
+  useEffect(() => { if (trip.status === 'accepted') party.refetch(); }, [trip.status]); // eslint-disable-line react-hooks/exhaustive-deps
   async function cancel() { setBusy(true); await supabase.rpc('cancel_my_trip' as never, { _trip_id: trip.id } as never); setBusy(false); refresh(); }
   async function rate() { setBusy(true); await supabase.rpc('rate_trip' as never, { _trip_id: trip.id, _stars: stars, _comment: comment } as never); setBusy(false); refresh(); }
   if (trip.status === 'completed') return <div className="trip-card active"><h2>{t('Ride complete — thank you!', 'यात्रा समाप्त - धन्यवाद!')}</h2><p>₹{trip.fare} {t('paid in cash', 'नकद भुगतान')}</p>
@@ -88,7 +124,11 @@ function RiderCard({ trip, refresh }: { trip: Trip; refresh: () => void }) {
     <div className="trip-actions"><Button variant="outline" onClick={() => { sessionStorage.setItem('skip-rate-' + trip.id, '1'); refresh(); }}>{t('Skip', 'छोड़ें')}</Button><Button disabled={!stars || busy} onClick={rate}>{t('Submit Rating', 'रेटिंग दें')}</Button></div></div>;
   return <div className="trip-card active">
     <div className="trip-head"><strong>{trip.status === 'requested' ? t('Finding a driver…', 'ड्राइवर ढूँढ रहे हैं…') : trip.status === 'accepted' ? t('Driver is coming', 'ड्राइवर आ रहा है') : t('Ride in progress', 'सवारी जारी है')}</strong><b>₹{trip.fare}</b></div>
+    {trip.status === 'requested' && <div className="finding"><Loader2 className="animate-spin" /> {t('Looking for the nearest driver…', 'आपके सबसे पास के ड्राइवर को ढूँढ रहे हैं…')}</div>}
+    {trip.status === 'accepted' && <div className="found">✅ {t('Driver found!', 'ड्राइवर मिल गया!')} {live && <b>{live.km.toFixed(1)} km · {live.minutes} {t('min away', 'मिनट में')}</b>}</div>}
+    {trip.status === 'in_progress' && live && <p className="route-info">🛣️ {live.km.toFixed(1)} km · ⏱ {live.minutes} {t('min to drop', 'मिनट ड्रॉप तक')}</p>}
     <Route p={trip.pickup_address} d={trip.drop_address} />
+    <TripMap pickup={pick} drop={drop} route={live?.line} driver={loc.data ?? null} />
     {d && <p><strong>{d.name}</strong>{d.rating ? ` · ★ ${d.rating} (${d.ratings})` : ''}<br /><span className="muted">{d.model} {d.vehicle}</span><br /><a href={`tel:${d.phone}`}><Phone size={14} /> {d.phone}</a></p>}
     {trip.status === 'accepted' && <div className="cash-box"><p>{party.data?.rider_has_dob ? t('Tell the driver your birth day + month as code (e.g. 14 Nov → 1411)', 'ड्राइवर को अपनी जन्म तिथि का दिन+महीना कोड बताएँ (जैसे 14 नवंबर → 1411)') : <>{t('Your code', 'आपका कोड')}: <b>{trip.otp}</b></>}</p></div>}
     {trip.status !== 'in_progress' && <Button variant="outline" className="w-full" disabled={busy} onClick={cancel}>{t('Cancel ride', 'सवारी रद्द करें')}</Button>}

@@ -822,6 +822,7 @@ export type Database = {
         Args: { _amount: number; _driver_id: string; _trip_id: string }
         Returns: undefined
       }
+      become_driver: { Args: never; Returns: undefined }
       cancel_my_trip: { Args: { _trip_id: string }; Returns: undefined }
       complete_cash_trip: { Args: { _trip_id: string }; Returns: undefined }
       has_role: {
@@ -853,7 +854,12 @@ export type Database = {
         Args: { payload: Json }
         Returns: undefined
       }
+      trip_driver_location: { Args: { _trip_id: string }; Returns: Json }
       trip_party: { Args: { _trip_id: string }; Returns: Json }
+      update_my_location: {
+        Args: { _lat: number; _lng: number }
+        Returns: undefined
+      }
     }
     Enums: {
       app_role: "admin" | "driver" | "rider"

@@ -1,38 +1,78 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, MapPin, Flag } from 'lucide-react';
+import { Loader2, MapPin, Flag, Route as RouteIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
 import { useAdVisibility } from '@/components/ad-visibility';
-import { distanceKmBetween, upfrontFare } from '@/lib/fare';
-import { DriverRequests, RiderActiveTrip } from '@/components/trip-flow';
+import { upfrontFare } from '@/lib/fare';
+import { currentPosition, reverseGeocode, roadRoute, type RoadRoute } from '@/lib/geo';
+import { useAppMode } from '@/lib/mode';
+import { PlaceInput } from '@/components/place-input';
+import { DriverRequests, RiderActiveTrip, useRiderTrip, useTripRealtime } from '@/components/trip-flow';
 import bike from '@/assets/v-bike.jpg'; import auto from '@/assets/v-auto.jpg'; import car from '@/assets/v-car.jpg'; import truck from '@/assets/v-truck.jpg';
-const RideMap=lazy(()=>import('@/components/ride-map'));
-const photos:Record<string,{img:string;en:string;hi:string}>={bike:{img:bike,en:'Bike / E-bike',hi:'बाइक / ई-बाइक'},auto:{img:auto,en:'E-rickshaw / Rickshaw',hi:'ई-रिक्शा / रिक्शा'},car:{img:car,en:'Taxi',hi:'टैक्सी'},loading:{img:truck,en:'Loading Vehicle',hi:'लोडिंग वाहन'}};
-export const Route=createFileRoute('/_authenticated/app/')({component:BookRide});
-type P=[number,number];
-function BookRide(){const {t}=useLanguage();const qc=useQueryClient();const {setAdsHidden}=useAdVisibility();useEffect(()=>{setAdsHidden(true);return ()=>setAdsHidden(false);},[setAdsHidden]);
- const me=useQuery({queryKey:['me-roles'],queryFn:async()=>{const {data:u}=await supabase.auth.getUser();const {data}=await supabase.from('user_roles').select('role').eq('user_id',u.user!.id);return {id:u.user!.id,driver:!!data?.some(r=>r.role==='driver')};}});
- const fares=useQuery({queryKey:['fares'],queryFn:async()=>{const {data,error}=await supabase.from('fare_settings').select('*');if(error)throw error;return data;}});
- const [pickup,setPickup]=useState<P|null>(null);const [drop,setDrop]=useState<P|null>(null);const [pa,setPa]=useState('');const [da,setDa]=useState('');const [cat,setCat]=useState('auto');const [pay,setPay]=useState<'cash'|'online'>('cash');const [msg,setMsg]=useState('');const [busy,setBusy]=useState(false);
- const km=pickup&&drop?distanceKmBetween(pickup,drop):0;
- const pick=(p:P)=>{const label=`${p[0].toFixed(4)}, ${p[1].toFixed(4)}`;if(!pickup||drop){setPickup(p);setDrop(null);setPa(a=>a||label);setDa('');}else{setDrop(p);setDa(a=>a||label);}};
- async function book(){if(!pickup||!drop||!me.data)return;const f=fares.data?.find(x=>x.category===cat);if(!f)return;setBusy(true);setMsg('');const {error}=await supabase.from('trips').insert({rider_id:me.data.id,vehicle_category:cat,pickup_address:pa,pickup_lat:pickup[0],pickup_lng:pickup[1],drop_address:da,drop_lat:drop[0],drop_lng:drop[1],distance_km:Number(km.toFixed(2)),fare:upfrontFare(f.base_fare,f.per_km,km),payment_mode:pay});setBusy(false);if(error)setMsg(error.message);else{setMsg(t('Ride requested! Waiting for a driver.','सवारी बुक हो गई! ड्राइवर का इंतज़ार करें।'));void qc.invalidateQueries({queryKey:['my-trips']});}}
- if(me.data?.driver)return <DriverHome/>;
- return <section className="app-page"><h1>{t('Where to?','कहाँ जाना है?')}</h1><RiderActiveTrip/><p className="muted">{t('Tap the map: first pickup, then drop.','मैप पर टैप करें: पहले पिकअप, फिर ड्रॉप।')}</p>
- <div className="route-fields"><label className="field"><span><MapPin size={14}/> {t('Pickup','पिकअप')}</span><input value={pa} onChange={e=>setPa(e.target.value)} placeholder={t('Pickup address','पिकअप पता')}/></label><label className="field"><span><Flag size={14}/> {t('Drop','ड्रॉप')}</span><input value={da} onChange={e=>setDa(e.target.value)} placeholder={t('Drop address','ड्रॉप पता')}/></label></div>
- <Suspense fallback={<div className="ride-map"/>}><RideMap pickup={pickup} drop={drop} onPick={pick}/></Suspense>
- <div className="vehicle-cards">{(fares.data??[]).map(f=>{const p=photos[f.category];return <button key={f.category} type="button" className={'vehicle-card'+(cat===f.category?' selected':'')} onClick={()=>setCat(f.category)}>{p&&<img src={p.img} alt={t(p.en,p.hi)} width={992} height={672} loading="lazy"/>}<strong>{p?t(p.en,p.hi):f.label}</strong><span>₹{km?upfrontFare(f.base_fare,f.per_km,km):f.base_fare}{km?'':'+'}</span></button>;})}</div>
- <div className="pay-row">{(['cash','online'] as const).map(m=><Button key={m} type="button" variant={pay===m?'default':'outline'} onClick={()=>setPay(m)}>{m==='cash'?t('Cash','नकद'):t('Online','ऑनलाइन')}</Button>)}</div>
- {km>0&&<p className="muted">{km.toFixed(1)} km</p>}{msg&&<div role="status" className="form-note">{msg}</div>}
- <Button size="lg" className="w-full" disabled={!pickup||!drop||!pa||!da||busy} onClick={book}>{busy&&<Loader2 className="animate-spin"/>}{t('Book Ride','सवारी बुक करें')}</Button></section>;
-}
-function DriverHome(){const {t}=useLanguage();const [err,setErr]=useState('');
- const dp=useQuery({queryKey:['my-driver'],queryFn:async()=>{const {data:u}=await supabase.auth.getUser();const {data}=await supabase.from('driver_profiles').select('*').eq('user_id',u.user!.id).maybeSingle();return data;}});
+const RideMap = lazy(() => import('@/components/ride-map'));
+const photos: Record<string, { img: string; en: string; hi: string }> = { bike: { img: bike, en: 'Bike / E-bike', hi: 'बाइक / ई-बाइक' }, auto: { img: auto, en: 'E-rickshaw / Rickshaw', hi: 'ई-रिक्शा / रिक्शा' }, car: { img: car, en: 'Taxi', hi: 'टैक्सी' }, loading: { img: truck, en: 'Loading Vehicle', hi: 'लोडिंग वाहन' } };
+export const Route = createFileRoute('/_authenticated/app/')({ component: BookRide });
+type P = [number, number];
 
- async function toggle(){setErr('');const next=dp.data?.duty_status==='online'?'offline':'online';navigator.geolocation.getCurrentPosition(async p=>{const {error}=await supabase.rpc('set_my_duty',{_status:next,_lat:p.coords.latitude,_lng:p.coords.longitude});if(error)setErr(t('You can go online after your documents are verified.','दस्तावेज़ सत्यापित होने के बाद ही ऑनलाइन हो सकते हैं।'));void dp.refetch();},()=>setErr(t('Please allow location.','कृपया लोकेशन की अनुमति दें।')));}
- const online=dp.data?.duty_status==='online';
- return <section className="app-page"><h1>{t('Driver duty','ड्यूटी')}</h1><div className="duty-card"><div><strong>{online?t('Online','ऑनलाइन'):t('Offline','ऑफ़लाइन')}</strong><p className="muted">{dp.data?.is_verified?t('Verified','सत्यापित'):t('Verification pending','सत्यापन बाकी')}</p></div><Button variant={online?'outline':'default'} onClick={toggle}>{online?t('Go offline','ऑफ़लाइन जाएँ'):t('Go online','ऑनलाइन जाएँ')}</Button></div>{err&&<div role="alert" className="form-error">{err}</div>}
- <DriverRequests/></section>;}
+export function useMe() {
+  return useQuery({ queryKey: ['me-roles'], queryFn: async () => { const { data: u } = await supabase.auth.getUser(); const { data } = await supabase.from('user_roles').select('role').eq('user_id', u.user!.id); return { id: u.user!.id, driver: !!data?.some(r => r.role === 'driver') }; } });
+}
+
+function ModeSwitch({ mode, setMode }: { mode: 'rider' | 'driver'; setMode: (m: 'rider' | 'driver') => void }) {
+  const { t } = useLanguage();
+  return <div className="mode-switch" role="tablist">{(['rider', 'driver'] as const).map(m => <button key={m} role="tab" aria-selected={mode === m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'rider' ? t('🚶 Rider mode', '🚶 सवारी मोड') : t('🛺 Driver mode', '🛺 ड्राइवर मोड')}</button>)}</div>;
+}
+
+function BookRide() {
+  const { t } = useLanguage(); const qc = useQueryClient(); const { setAdsHidden } = useAdVisibility(); useEffect(() => { setAdsHidden(true); return () => setAdsHidden(false); }, [setAdsHidden]);
+  const me = useMe(); const { mode, setMode } = useAppMode(me.data?.driver); useTripRealtime();
+  const active = useRiderTrip();
+  const fares = useQuery({ queryKey: ['fares'], queryFn: async () => { const { data, error } = await supabase.from('fare_settings').select('*'); if (error) throw error; return data; } });
+  const [pickup, setPickup] = useState<P | null>(null); const [drop, setDrop] = useState<P | null>(null); const [pa, setPa] = useState(''); const [da, setDa] = useState('');
+  const [gps, setGps] = useState<P | null>(null); const [locating, setLocating] = useState(false);
+  const [route, setRoute] = useState<RoadRoute | null>(null); const [routing, setRouting] = useState(false);
+  const [cat, setCat] = useState('auto'); const [pay, setPay] = useState<'cash' | 'online'>('cash'); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { setRoute(null); }, [pickup, drop]);
+  const km = route?.km ?? 0;
+
+  async function useMyLocation() { setLocating(true); setMsg(''); try { const p = await currentPosition(); setGps(p); setPickup(p); setPa(t('Finding address…', 'पता ढूँढ रहे हैं…')); setPa(await reverseGeocode(p)); } catch { setMsg(t('Please turn on location (GPS) and allow it.', 'कृपया लोकेशन (GPS) चालू करें और अनुमति दें।')); } setLocating(false); }
+  useEffect(() => { currentPosition().then(setGps).catch(() => {}); }, []);
+  async function tap(p: P) { const label = await reverseGeocode(p); if (!pickup || drop) { setPickup(p); setPa(label); setDrop(null); setDa(''); } else { setDrop(p); setDa(label); } }
+  async function findRoute() { if (!pickup || !drop) return; setRouting(true); setMsg(''); const r = await roadRoute(pickup, drop); setRouting(false); if (!r) setMsg(t('Could not find a road route. Try again.', 'सड़क रास्ता नहीं मिला। फिर कोशिश करें।')); setRoute(r); }
+  async function book() {
+    if (!pickup || !drop || !me.data || !route) return; const f = fares.data?.find(x => x.category === cat); if (!f) return;
+    setBusy(true); setMsg('');
+    const { error } = await supabase.from('trips').insert({ rider_id: me.data.id, vehicle_category: cat, pickup_address: pa, pickup_lat: pickup[0], pickup_lng: pickup[1], drop_address: da, drop_lat: drop[0], drop_lng: drop[1], distance_km: Number(km.toFixed(2)), fare: upfrontFare(f.base_fare, f.per_km, km), payment_mode: pay });
+    setBusy(false); if (error) setMsg(error.message); else { setPickup(null); setDrop(null); setPa(''); setDa(''); void qc.invalidateQueries({ queryKey: ['my-trips'] }); }
+  }
+  if (mode === 'driver') return <section className="app-page"><ModeSwitch mode={mode} setMode={setMode} /><DriverHome /></section>;
+  return <section className="app-page">{me.data?.driver && <ModeSwitch mode={mode} setMode={setMode} />}
+    {active.data ? <RiderActiveTrip /> : <>
+      <h1>{t('Where to?', 'कहाँ जाना है?')}</h1>
+      <div className="route-fields">
+        <PlaceInput icon={<MapPin size={14} />} label={t('Pickup', 'पिकअप')} placeholder={t('Search pickup place', 'पिकअप जगह खोजें')} value={pa} onText={setPa} onSelect={p => { setPickup(p.pos); setPa(p.label); }} near={gps} onLocate={useMyLocation} locating={locating} locateLabel={t('Use my current location', 'मेरी लोकेशन लें')} />
+        <PlaceInput icon={<Flag size={14} />} label={t('Drop', 'ड्रॉप')} placeholder={t('Search drop place', 'ड्रॉप जगह खोजें')} value={da} onText={setDa} onSelect={p => { setDrop(p.pos); setDa(p.label); }} near={gps ?? pickup} />
+      </div>
+      <Button className="w-full" variant="secondary" disabled={!pickup || !drop || routing} onClick={findRoute}>{routing ? <Loader2 className="animate-spin" /> : <RouteIcon />}{t('Find route & fare', 'रास्ता खोजें और किराया देखें')}</Button>
+      {route && <p className="route-info">🛣️ {route.km.toFixed(1)} km · ⏱ {route.minutes} {t('min', 'मिनट')}</p>}
+      <p className="muted small">{t('Or tap the map: first pickup, then drop.', 'या मैप पर टैप करें: पहले पिकअप, फिर ड्रॉप।')}</p>
+      <Suspense fallback={<div className="ride-map" />}><RideMap pickup={pickup} drop={drop} route={route?.line} me={gps} onPick={tap} /></Suspense>
+      <div className="vehicle-cards">{(fares.data ?? []).map(f => { const p = photos[f.category]; return <button key={f.category} type="button" className={'vehicle-card' + (cat === f.category ? ' selected' : '')} onClick={() => setCat(f.category)}>{p && <img src={p.img} alt={t(p.en, p.hi)} width={992} height={672} loading="lazy" />}<strong>{p ? t(p.en, p.hi) : f.label}</strong><span>₹{km ? upfrontFare(f.base_fare, f.per_km, km) : f.base_fare}{km ? '' : '+'}</span></button>; })}</div>
+      <div className="pay-row">{(['cash', 'online'] as const).map(m => <Button key={m} type="button" variant={pay === m ? 'default' : 'outline'} onClick={() => setPay(m)}>{m === 'cash' ? t('Cash', 'नकद') : t('Online', 'ऑनलाइन')}</Button>)}</div>
+      {msg && <div role="status" className="form-note">{msg}</div>}
+      <Button size="lg" className="w-full" disabled={!route || !pa || !da || busy} onClick={book}>{busy && <Loader2 className="animate-spin" />}{route ? t('Book Ride', 'सवारी बुक करें') : t('Find route first', 'पहले रास्ता खोजें')}</Button>
+    </>}
+  </section>;
+}
+
+function DriverHome() {
+  const { t } = useLanguage(); const [err, setErr] = useState('');
+  const dp = useQuery({ queryKey: ['my-driver'], queryFn: async () => { const { data: u } = await supabase.auth.getUser(); const { data } = await supabase.from('driver_profiles').select('*').eq('user_id', u.user!.id).maybeSingle(); return data; } });
+  async function toggle() { setErr(''); const next = dp.data?.duty_status === 'online' ? 'offline' : 'online'; try { const p = await currentPosition(); const { error } = await supabase.rpc('set_my_duty', { _status: next, _lat: p[0], _lng: p[1] }); if (error) setErr(t('You can go online after your documents are verified.', 'दस्तावेज़ सत्यापित होने के बाद ही ऑनलाइन हो सकते हैं।')); void dp.refetch(); } catch { setErr(t('Please allow location.', 'कृपया लोकेशन की अनुमति दें।')); } }
+  const online = dp.data?.duty_status === 'online';
+  return <><h1>{t('Driver duty', 'ड्यूटी')}</h1><div className="duty-card"><div><strong>{online ? t('Online', 'ऑनलाइन') : t('Offline', 'ऑफ़लाइन')}</strong><p className="muted">{dp.data?.is_verified ? t('Verified', 'सत्यापित') : t('Verification pending', 'सत्यापन बाकी')}</p></div><Button variant={online ? 'outline' : 'default'} onClick={toggle}>{online ? t('Go offline', 'ऑफ़लाइन जाएँ') : t('Go online', 'ऑनलाइन जाएँ')}</Button></div>{err && <div role="alert" className="form-error">{err}</div>}
+    <DriverRequests /></>;
+}
