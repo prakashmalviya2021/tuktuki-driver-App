@@ -24,7 +24,7 @@ function useLiveRoute(from: LatLng | null, to: LatLng | null) {
   useEffect(() => { if (!from || !to) { setR(null); return; } let ok = true; void roadRoute(from, to).then(x => { if (ok) setR(x); }); return () => { ok = false; }; }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return r;
 }
-function TripMap(props: { pickup: LatLng | null; drop: LatLng | null; route?: LatLng[] | null; me?: LatLng | null; driver?: LatLng | null }) {
+function TripMap(props: { pickup: LatLng | null; drop: LatLng | null; route?: LatLng[] | null | undefined; me?: LatLng | null | undefined; driver?: LatLng | null | undefined }) {
   return <Suspense fallback={<div className="ride-map" />}><RideMap {...props} /></Suspense>;
 }
 const pt = (a: number | null, b: number | null): LatLng | null => (a != null && b != null ? [a, b] : null);

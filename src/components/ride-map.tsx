@@ -6,7 +6,7 @@ const pin = (cls: string) => L.divIcon({ className: '', html: `<div class="map-p
 const pulse = L.divIcon({ className: '', html: '<div class="gps-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
 const car = L.divIcon({ className: '', html: '<div class="driver-dot">🛺</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
 
-export default function RideMap({ pickup, drop, route, me, driver, onPick }: { pickup: P | null; drop: P | null; route?: P[] | null; me?: P | null; driver?: P | null; onPick?: (p: P) => void }) {
+export default function RideMap({ pickup, drop, route, me, driver, onPick }: { pickup: P | null; drop: P | null; route?: P[] | null | undefined; me?: P | null | undefined; driver?: P | null | undefined; onPick?: ((p: P) => void) | undefined }) {
   const el = useRef<HTMLDivElement>(null); const map = useRef<L.Map | null>(null); const layer = useRef<L.LayerGroup | null>(null);
   const roads = useRef<L.TileLayer | null>(null); const sat = useRef<L.TileLayer | null>(null);
   const cb = useRef(onPick); cb.current = onPick; const [satOn, setSatOn] = useState(false);
@@ -29,7 +29,7 @@ export default function RideMap({ pickup, drop, route, me, driver, onPick }: { p
     if (driver) { L.marker(driver, { icon: car }).addTo(g); pts.push(driver); }
     if (pickup) { L.marker(pickup, { icon: pin('pin-green') }).addTo(g); pts.push(pickup); }
     if (drop) { L.marker(drop, { icon: pin('pin-red') }).addTo(g); pts.push(drop); }
-    if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [40, 40] }); else if (pts.length === 1) m.setView(pts[0], 15);
+    if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [40, 40] }); else if (pts.length === 1) m.setView(pts[0]!, 15);
   }, [pickup, drop, route, me, driver]);
   return <div className="ride-map-wrap"><div ref={el} className="ride-map" role="application" aria-label="Map" /><button type="button" className="map-toggle" onClick={() => setSatOn(s => !s)}>{satOn ? 'Map' : 'Satellite'}</button></div>;
 }

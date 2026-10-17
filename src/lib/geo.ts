@@ -9,7 +9,7 @@ export async function searchPlaces(q: string, near?: LatLng | null, signal?: Abo
   if (q.trim().length < 3) return [];
   const p = new URLSearchParams({ format: 'json', q, countrycodes: 'in', limit: '6', addressdetails: '0' });
   if (near) p.set('viewbox', `${near[1] - 0.5},${near[0] + 0.5},${near[1] + 0.5},${near[0] - 0.5}`);
-  const r = await fetch(`${NOM}/search?${p}`, { signal, headers: { 'Accept-Language': 'en,hi' } });
+  const r = await fetch(`${NOM}/search?${p}`, { signal: signal ?? null, headers: { 'Accept-Language': 'en,hi' } });
   if (!r.ok) return [];
   const rows = (await r.json()) as { display_name: string; lat: string; lon: string }[];
   return rows.map(x => ({ label: x.display_name, pos: [Number(x.lat), Number(x.lon)] }));
