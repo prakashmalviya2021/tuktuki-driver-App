@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, MapPin, Flag, Route as RouteIcon } from 'lucide-react';
+import { Loader2, MapPin, Flag, LocateFixed, Route as RouteIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
@@ -55,7 +55,8 @@ function BookRide() {
       <h1>{t('Where to?', 'कहाँ जाना है?')}</h1>
       <div className="route-fields">
         <div onFocusCapture={() => setField('pickup')}><PlaceInput icon={<MapPin size={14} />} label={t('Pickup', 'पिकअप')} placeholder={t('Search pickup place', 'पिकअप जगह खोजें')} value={pa} onText={setPa} onSelect={p => { setPickup(p.pos); setPa(p.label); }} near={gps} /></div>
-        <div onFocusCapture={() => setField('drop')}><PlaceInput icon={<Flag size={14} />} label={t('Drop', 'ड्रॉप')} placeholder={t('Search drop place', 'ड्रॉप जगह खोजें')} value={da} onText={setDa} onSelect={p => { setDrop(p.pos); setDa(p.label); }} near={gps ?? pickup} onLocate={() => useMyLocation(field)} locating={locating} locateLabel={field === 'pickup' ? t('Use my current location for Pickup', 'मेरी लोकेशन पिकअप में डालें') : t('Use my current location for Drop', 'मेरी लोकेशन ड्रॉप में डालें')} /></div>
+        <div onFocusCapture={() => setField('drop')}><PlaceInput icon={<Flag size={14} />} label={t('Drop', 'ड्रॉप')} placeholder={t('Search drop place', 'ड्रॉप जगह खोजें')} value={da} onText={setDa} onSelect={p => { setDrop(p.pos); setDa(p.label); }} near={gps ?? pickup} /></div>
+        <button type="button" className="locate-btn" onMouseDown={e => e.preventDefault()} onClick={() => useMyLocation(field)} disabled={locating}>{locating ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />} {field === 'pickup' ? t('Use my current location for Pickup', 'मेरी लोकेशन पिकअप में डालें') : t('Use my current location for Drop', 'मेरी लोकेशन ड्रॉप में डालें')}</button>
       </div>
       <Button className="w-full" variant="secondary" disabled={!pickup || !drop || routing} onClick={findRoute}>{routing ? <Loader2 className="animate-spin" /> : <RouteIcon />}{t('Find route & fare', 'रास्ता खोजें और किराया देखें')}</Button>
       {route && <p className="route-info">🛣️ {route.km.toFixed(1)} km · ⏱ {route.minutes} {t('min', 'मिनट')}</p>}
