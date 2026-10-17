@@ -51,7 +51,10 @@ export function DriverRequests() {
   const reqs = useQuery({ queryKey: ['open-trips'], enabled: !active.data, queryFn: async () => {
     const { data: passes } = await supabase.from('trip_passes' as never).select('trip_id');
     const skip = new Set(((passes ?? []) as { trip_id: string }[]).map(x => x.trip_id));
-    const { data } = await supabase.from('trips').select('*').eq('status', 'requested').order('created_at', { ascending: false }).limit(20);
+    const { data: u } = await supabase.auth.getUser();
+    const { data: dp } = await supabase.from('driver_profiles').select('vehicle_category').eq('user_id', u.user!.id).maybeSingle();
+    if (!dp?.vehicle_category) return [] as Trip[];
+    const { data } = await supabase.from('trips').select('*').eq('status', 'requested').eq('vehicle_category', dp.vehicle_category).order('created_at', { ascending: false }).limit(20);
     return ((data ?? []) as Trip[]).filter(r => !skip.has(r.id));
   }, refetchInterval: 8000 });
   async function act(fn: string, id: string) {

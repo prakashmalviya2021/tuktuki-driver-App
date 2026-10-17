@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, MapPin, Flag, Route as RouteIcon } from 'lucide-react';
+import { Loader2, MapPin, Flag, LocateFixed, Route as RouteIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
@@ -30,7 +30,8 @@ function BookRide() {
   const { t } = useLanguage(); const qc = useQueryClient(); const { setAdsHidden } = useAdVisibility(); useEffect(() => { setAdsHidden(true); return () => setAdsHidden(false); }, [setAdsHidden]);
   const me = useMe(); const { mode, setMode } = useAppMode(me.data?.driver); useTripRealtime();
   const active = useRiderTrip();
-  const fares = useQuery({ queryKey: ['fares'], queryFn: async () => { const { data, error } = await supabase.from('fare_settings').select('*'); if (error) throw error; return data; } });
+  const fares = useQuery({ queryKey: ['fares'], staleTime: 0, refetchInterval: 20000, refetchOnWindowFocus: true, refetchOnMount: 'always', queryFn: async () => { const { data, error } = await supabase.from('fare_settings').select('*'); if (error) throw error; return data; } });
+  const [field, setField] = useState<'pickup' | 'drop'>('pickup');
   const [pickup, setPickup] = useState<P | null>(null); const [drop, setDrop] = useState<P | null>(null); const [pa, setPa] = useState(''); const [da, setDa] = useState('');
   const [gps, setGps] = useState<P | null>(null); const [locating, setLocating] = useState(false);
   const [route, setRoute] = useState<RoadRoute | null>(null); const [routing, setRouting] = useState(false);
@@ -38,7 +39,7 @@ function BookRide() {
   useEffect(() => { setRoute(null); }, [pickup, drop]);
   const km = route?.km ?? 0;
 
-  async function useMyLocation() { setLocating(true); setMsg(''); try { const p = await currentPosition(); setGps(p); setPickup(p); setPa(t('Finding address…', 'पता ढूँढ रहे हैं…')); setPa(await reverseGeocode(p)); } catch { setMsg(t('Please turn on location (GPS) and allow it.', 'कृपया लोकेशन (GPS) चालू करें और अनुमति दें।')); } setLocating(false); }
+  async function useMyLocation(which: 'pickup' | 'drop') { setLocating(true); setMsg(''); const setPos = which === 'pickup' ? setPickup : setDrop; const setTxt = which === 'pickup' ? setPa : setDa; try { const p = await currentPosition(); setGps(p); setPos(p); setTxt(t('Finding address…', 'पता ढूँढ रहे हैं…')); setTxt(await reverseGeocode(p)); } catch { setMsg(t('Please turn on location (GPS) and allow it.', 'कृपया लोकेशन (GPS) चालू करें और अनुमति दें।')); } setLocating(false); }
   useEffect(() => { currentPosition().then(setGps).catch(() => {}); }, []);
   async function tap(p: P) { const label = await reverseGeocode(p); if (!pickup || drop) { setPickup(p); setPa(label); setDrop(null); setDa(''); } else { setDrop(p); setDa(label); } }
   async function findRoute() { if (!pickup || !drop) return; setRouting(true); setMsg(''); const r = await roadRoute(pickup, drop); setRouting(false); if (!r) setMsg(t('Could not find a road route. Try again.', 'सड़क रास्ता नहीं मिला। फिर कोशिश करें।')); setRoute(r); }
@@ -53,8 +54,9 @@ function BookRide() {
     {active.data ? <RiderActiveTrip /> : <>
       <h1>{t('Where to?', 'कहाँ जाना है?')}</h1>
       <div className="route-fields">
-        <PlaceInput icon={<MapPin size={14} />} label={t('Pickup', 'पिकअप')} placeholder={t('Search pickup place', 'पिकअप जगह खोजें')} value={pa} onText={setPa} onSelect={p => { setPickup(p.pos); setPa(p.label); }} near={gps} onLocate={useMyLocation} locating={locating} locateLabel={t('Use my current location', 'मेरी लोकेशन लें')} />
-        <PlaceInput icon={<Flag size={14} />} label={t('Drop', 'ड्रॉप')} placeholder={t('Search drop place', 'ड्रॉप जगह खोजें')} value={da} onText={setDa} onSelect={p => { setDrop(p.pos); setDa(p.label); }} near={gps ?? pickup} />
+        <div onFocusCapture={() => setField('pickup')}><PlaceInput icon={<MapPin size={14} />} label={t('Pickup', 'पिकअप')} placeholder={t('Search pickup place', 'पिकअप जगह खोजें')} value={pa} onText={setPa} onSelect={p => { setPickup(p.pos); setPa(p.label); }} near={gps} /></div>
+        <div onFocusCapture={() => setField('drop')}><PlaceInput icon={<Flag size={14} />} label={t('Drop', 'ड्रॉप')} placeholder={t('Search drop place', 'ड्रॉप जगह खोजें')} value={da} onText={setDa} onSelect={p => { setDrop(p.pos); setDa(p.label); }} near={gps ?? pickup} /></div>
+        <button type="button" className="locate-btn" onMouseDown={e => e.preventDefault()} onClick={() => useMyLocation(field)} disabled={locating}>{locating ? <Loader2 size={14} className="animate-spin" /> : <LocateFixed size={14} />} {field === 'pickup' ? t('Use my current location for Pickup', 'मेरी लोकेशन पिकअप में डालें') : t('Use my current location for Drop', 'मेरी लोकेशन ड्रॉप में डालें')}</button>
       </div>
       <Button className="w-full" variant="secondary" disabled={!pickup || !drop || routing} onClick={findRoute}>{routing ? <Loader2 className="animate-spin" /> : <RouteIcon />}{t('Find route & fare', 'रास्ता खोजें और किराया देखें')}</Button>
       {route && <p className="route-info">🛣️ {route.km.toFixed(1)} km · ⏱ {route.minutes} {t('min', 'मिनट')}</p>}
