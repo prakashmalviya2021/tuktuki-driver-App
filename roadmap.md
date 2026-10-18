@@ -1,4 +1,5 @@
 # Tuktuki roadmap
+- [ ] Profile editing — name, mobile and emergency number; duplicate mobile error and phone sign-in consistency
 - [x] Phase 1 — database, roles, storage (private buckets), security rules
 - [x] Phase 2 — home page, moving vehicles, English/Hindi, exact slogan, rider/driver signup forms and secure submission
 - [x] Phase 2 activation — email sign-in enabled, admin account seeded
