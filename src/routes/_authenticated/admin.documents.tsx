@@ -5,7 +5,7 @@ import { ZoomIn, ZoomOut, Check, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
-export const Route=createFileRoute('/_authenticated/admin/documents')({component:DocsAdmin});
+export const Route=createFileRoute('/_authenticated/admin/documents')({head:()=>({meta:[{title:'Document Review | Tuktuki'},{name:'description',content:'Review Tuktuki driver vehicle documents.'},{property:'og:title',content:'Document Review | Tuktuki'},{property:'og:description',content:'Review Tuktuki driver vehicle documents.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),component:DocsAdmin});
 const reasons=['Blurry photo','Document expired','Details do not match','Tampered / edited document','Wrong document uploaded'];
 function DocsAdmin(){const {t}=useLanguage();const [filter,setFilter]=useState<'pending'|'all'>('pending');
  const q=useQuery({queryKey:['admin-docs',filter],queryFn:async()=>{let r=supabase.from('driver_documents').select('*').order('created_at');if(filter==='pending')r=r.eq('status','pending');const {data,error}=await r;if(error)throw error;const ids=[...new Set(data.map(d=>d.driver_id))];const [{data:ps},{data:dps}]=await Promise.all([supabase.from('profiles').select('id,first_name,last_name,phone').in('id',ids.length?ids:['00000000-0000-0000-0000-000000000000']),supabase.from('driver_profiles').select('user_id,vehicle_number,vehicle_category,custom_fields,is_verified').in('user_id',ids.length?ids:['00000000-0000-0000-0000-000000000000'])]);return data.map(d=>({...d,p:ps?.find(p=>p.id===d.driver_id),dp:dps?.find(x=>x.user_id===d.driver_id)}));}});

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
-export const Route=createFileRoute('/_authenticated/admin/fares')({component:FaresAdmin});
+export const Route=createFileRoute('/_authenticated/admin/fares')({head:()=>({meta:[{title:'Fares & Commission | Tuktuki'},{name:'description',content:'Manage Tuktuki vehicle fares and commission.'},{property:'og:title',content:'Fares & Commission | Tuktuki'},{property:'og:description',content:'Manage Tuktuki vehicle fares and commission.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),component:FaresAdmin});
 type Row={category:string;label:string;base_fare:number;per_km:number;commission_pct:number};
 function FaresAdmin(){const {t}=useLanguage();const q=useQuery({queryKey:['admin-fares'],queryFn:async()=>{const {data,error}=await supabase.from('fare_settings').select('*').order('base_fare');if(error)throw error;return data as Row[];}});
  const [rows,setRows]=useState<Row[]>([]);useEffect(()=>{if(q.data)setRows(q.data);},[q.data]);const [msg,setMsg]=useState('');
