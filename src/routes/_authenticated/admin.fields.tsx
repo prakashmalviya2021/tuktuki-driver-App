@@ -5,7 +5,7 @@ import { Play, Pause, Trash2, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
-export const Route=createFileRoute('/_authenticated/admin/fields')({component:FieldsAdmin});
+export const Route=createFileRoute('/_authenticated/admin/fields')({head:()=>({meta:[{title:'Form Rules | Tuktuki'},{name:'description',content:'Manage Tuktuki signup field requirements.'},{property:'og:title',content:'Form Rules | Tuktuki'},{property:'og:description',content:'Manage Tuktuki signup field requirements.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),component:FieldsAdmin});
 function FieldsAdmin(){const {t}=useLanguage();const q=useQuery({queryKey:['admin-fields'],queryFn:async()=>{const {data,error}=await supabase.from('form_field_config').select('*').order('sort_order');if(error)throw error;return data;}});
  const [search,setSearch]=useState('');const [n,setN]=useState({label_en:'',label_hi:'',field_type:'text',options:'',step:'personal'});const [msg,setMsg]=useState('');
  async function patch(id:string,v:{is_active?:boolean;is_required?:boolean}){const {error}=await supabase.from('form_field_config').update(v).eq('id',id);if(error)setMsg(error.message);void q.refetch();}

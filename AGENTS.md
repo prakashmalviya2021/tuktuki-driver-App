@@ -10,6 +10,7 @@
 <!-- LOVABLE:END -->
 
 - Auth uses phone + password via synthetic `<phone>@tuktuki.local` emails; profile/role/wallet rows are created by the `handle_new_user` trigger — why: users must not need a real email.
+- Profile edits use a shared allowlisted schema and an authenticated self-only Auth update with a profile-sync trigger; direct mobile changes must match the Auth login — why: duplicate failures cannot partially save or disconnect phone sign-in.
 - Roles live only in `user_roles` checked via `has_role()`; signup can only grant rider/driver — why: prevents privilege escalation.
 - All storage buckets are private, files stored under `<user_id>/...`, shown via signed URLs — why: workspace blocks public buckets and documents are sensitive.
 - Wallet balances and `ledger` are never written from the client; only security-definer SQL functions move money — why: keeps ledger append-only and balances atomic.

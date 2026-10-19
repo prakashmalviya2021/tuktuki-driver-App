@@ -14,7 +14,7 @@ import { DriverRequests, RiderActiveTrip, useRiderTrip, useTripRealtime } from '
 import bike from '@/assets/v-bike.jpg'; import auto from '@/assets/v-auto.jpg'; import car from '@/assets/v-car.jpg'; import truck from '@/assets/v-truck.jpg';
 const RideMap = lazy(() => import('@/components/ride-map'));
 const photos: Record<string, { img: string; en: string; hi: string }> = { bike: { img: bike, en: 'Bike / E-bike', hi: 'बाइक / ई-बाइक' }, auto: { img: auto, en: 'E-rickshaw / Rickshaw', hi: 'ई-रिक्शा / रिक्शा' }, car: { img: car, en: 'Taxi', hi: 'टैक्सी' }, loading: { img: truck, en: 'Loading Vehicle', hi: 'लोडिंग वाहन' } };
-export const Route = createFileRoute('/_authenticated/app/')({ component: BookRide });
+export const Route = createFileRoute('/_authenticated/app/')({ head:()=>({meta:[{title:'Book a Ride | Tuktuki'},{name:'description',content:'Find local Tuktuki rides and upfront fares.'},{property:'og:title',content:'Book a Ride | Tuktuki'},{property:'og:description',content:'Find local Tuktuki rides and upfront fares.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}), component: BookRide });
 type P = [number, number];
 
 export function useMe() {
