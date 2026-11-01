@@ -1,35 +1,35 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
+import { loadGoogleMaps } from '@/lib/google-maps';
 type P = [number, number];
-const pin = (cls: string) => L.divIcon({ className: '', html: `<div class="map-pin ${cls}"></div>`, iconSize: [26, 34], iconAnchor: [13, 32] });
-const pulse = L.divIcon({ className: '', html: '<div class="gps-dot"></div>', iconSize: [18, 18], iconAnchor: [9, 9] });
-const car = L.divIcon({ className: '', html: '<div class="driver-dot">🛺</div>', iconSize: [30, 30], iconAnchor: [15, 15] });
+const ll = (p: P) => ({ lat: p[0], lng: p[1] });
 
 export default function RideMap({ pickup, drop, route, me, driver, onPick }: { pickup: P | null; drop: P | null; route?: P[] | null | undefined; me?: P | null | undefined; driver?: P | null | undefined; onPick?: ((p: P) => void) | undefined }) {
-  const el = useRef<HTMLDivElement>(null); const map = useRef<L.Map | null>(null); const layer = useRef<L.LayerGroup | null>(null);
-  const roads = useRef<L.TileLayer | null>(null); const sat = useRef<L.TileLayer | null>(null);
-  const cb = useRef(onPick); cb.current = onPick; const [satOn, setSatOn] = useState(false);
+  const el = useRef<HTMLDivElement>(null); const map = useRef<any>(null); const items = useRef<any[]>([]);
+  const cb = useRef(onPick); cb.current = onPick; const [satOn, setSatOn] = useState(false); const [ready, setReady] = useState(false); const [err, setErr] = useState('');
   useEffect(() => {
-    if (!el.current) return;
-    const m = L.map(el.current, { zoomControl: true }).setView([22.7196, 75.8577], 13);
-    roads.current = L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', { subdomains: '0123', maxZoom: 20, attribution: '© Google' }).addTo(m);
-    sat.current = L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', { subdomains: '0123', maxZoom: 20, attribution: '© Google' });
-    layer.current = L.layerGroup().addTo(m);
-    m.on('click', e => cb.current?.([e.latlng.lat, e.latlng.lng]));
-    map.current = m; return () => { m.remove(); };
+    let off = false;
+    loadGoogleMaps().then(g => {
+      if (off || !el.current) return;
+      const m = new g.maps.Map(el.current, { center: { lat: 22.7196, lng: 75.8577 }, zoom: 13, clickableIcons: false, mapTypeControl: false, streetViewControl: false, fullscreenControl: false, gestureHandling: 'greedy' });
+      m.addListener('click', (e: any) => cb.current?.([e.latLng.lat(), e.latLng.lng()]));
+      map.current = m; setReady(true);
+    }).catch(e => setErr(String(e.message ?? e)));
+    return () => { off = true; };
   }, []);
-  useEffect(() => { const m = map.current; if (!m || !roads.current || !sat.current) return; if (satOn) { m.removeLayer(roads.current); sat.current.addTo(m); } else { m.removeLayer(sat.current); roads.current.addTo(m); } }, [satOn]);
+  useEffect(() => { map.current?.setMapTypeId(satOn ? 'hybrid' : 'roadmap'); }, [satOn, ready]);
   useEffect(() => {
-    const g = layer.current; const m = map.current; if (!g || !m) return; g.clearLayers();
-    const pts: P[] = [];
-    if (route && route.length > 1) { L.polyline(route, { color: '#1a73e8', weight: 6, opacity: .9 }).addTo(g); pts.push(...route); }
-    else if (pickup && drop) L.polyline([pickup, drop], { color: '#1a73e8', dashArray: '6 8', weight: 3 }).addTo(g);
-    if (me) { L.marker(me, { icon: pulse }).addTo(g); pts.push(me); }
-    if (driver) { L.marker(driver, { icon: car }).addTo(g); pts.push(driver); }
-    if (pickup) { L.marker(pickup, { icon: pin('pin-green') }).addTo(g); pts.push(pickup); }
-    if (drop) { L.marker(drop, { icon: pin('pin-red') }).addTo(g); pts.push(drop); }
-    if (pts.length > 1) m.fitBounds(L.latLngBounds(pts), { padding: [40, 40] }); else if (pts.length === 1) m.setView(pts[0]!, 15);
-  }, [pickup, drop, route, me, driver]);
-  return <div className="ride-map-wrap"><div ref={el} className="ride-map" role="application" aria-label="Map" /><button type="button" className="map-toggle" onClick={() => setSatOn(s => !s)}>{satOn ? 'Map' : 'Satellite'}</button></div>;
+    const m = map.current; const g = (window as any).google; if (!m || !g) return;
+    items.current.forEach(i => i.setMap(null)); items.current = [];
+    const add = (i: any) => items.current.push(i);
+    const b = new g.maps.LatLngBounds(); let n = 0; const ext = (p: P) => { b.extend(ll(p)); n++; };
+    if (route && route.length > 1) { add(new g.maps.Polyline({ map: m, path: route.map(ll), strokeColor: '#1a73e8', strokeWeight: 6, strokeOpacity: 0.9 })); route.forEach(ext); }
+    else if (pickup && drop) add(new g.maps.Polyline({ map: m, path: [ll(pickup), ll(drop)], strokeColor: '#1a73e8', strokeOpacity: 0, icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 3 }, offset: '0', repeat: '14px' }] }));
+    if (me) { add(new g.maps.Marker({ map: m, position: ll(me), icon: { path: g.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 }, title: 'You' })); ext(me); }
+    if (driver) { add(new g.maps.Marker({ map: m, position: ll(driver), label: { text: '🛺', fontSize: '22px' }, icon: { path: g.maps.SymbolPath.CIRCLE, scale: 0 }, title: 'Driver' })); ext(driver); }
+    if (pickup) { add(new g.maps.Marker({ map: m, position: ll(pickup), label: 'A', title: 'Pickup' })); ext(pickup); }
+    if (drop) { add(new g.maps.Marker({ map: m, position: ll(drop), label: 'B', title: 'Drop' })); ext(drop); }
+    if (n > 1) m.fitBounds(b, 40); else if (n === 1) { m.setCenter(b.getCenter()); m.setZoom(15); }
+  }, [pickup, drop, route, me, driver, ready]);
+  return <div className="ride-map-wrap"><div ref={el} className="ride-map" role="application" aria-label="Map">{err && <p className="muted small" style={{ padding: 16 }}>{err}</p>}</div><button type="button" className="map-toggle" onClick={() => setSatOn(s => !s)}>{satOn ? 'Map' : 'Satellite'}</button></div>;
 }
