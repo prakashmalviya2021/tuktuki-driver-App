@@ -822,6 +822,10 @@ export type Database = {
         Args: { _amount: number; _driver_id: string; _trip_id: string }
         Returns: undefined
       }
+      admin_topup_wallet: {
+        Args: { _admin: string; _amount: number; _phone: string }
+        Returns: number
+      }
       become_driver: { Args: never; Returns: undefined }
       cancel_my_trip: { Args: { _trip_id: string }; Returns: undefined }
       complete_cash_trip: { Args: { _trip_id: string }; Returns: undefined }
