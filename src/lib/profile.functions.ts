@@ -19,5 +19,11 @@ export const updateMyProfile = createServerFn({ method: 'POST' })
       user_metadata: { ...data, profile_edit: { ...data, revision: crypto.randomUUID() } },
     });
     if (error) return { saved: false, error: isDuplicateMobile(error) ? 'duplicate_mobile' : 'unavailable' } as const;
+    // Direct write so the profile is saved even if the Auth sync trigger is absent.
+    const { error: upError } = await supabaseAdmin.from('profiles').update({
+      first_name: data.first_name.trim(), last_name: data.last_name.trim(), phone: data.phone,
+      emergency_phone: data.emergency_phone ? data.emergency_phone : null, updated_at: new Date().toISOString(),
+    }).eq('id', context.userId);
+    if (upError) return { saved: false, error: isDuplicateMobile(upError) ? 'duplicate_mobile' : 'unavailable' } as const;
     return { saved: true } as const;
   });
