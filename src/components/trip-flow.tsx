@@ -4,6 +4,7 @@ import { Loader2, MapPin, Flag, Star, Phone } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
+import { startRideAlert, stopRideAlert, unlockAlertSound } from '@/lib/ride-alert';
 import { currentPosition, roadRoute, type LatLng, type RoadRoute } from '@/lib/geo';
 const RideMap = lazy(() => import('@/components/ride-map'));
 
@@ -43,7 +44,7 @@ function Route({ p, d }: { p: string; d: string }) {
   return <div className="trip-route"><p><MapPin size={14} /> {p}</p><p><Flag size={14} /> {d}</p></div>;
 }
 
-type Trip = { id: string; pickup_address: string; drop_address: string; fare: number; distance_km: number; vehicle_category: string; payment_mode: string; status: string; otp: string; pickup_lat: number | null; pickup_lng: number | null; drop_lat: number | null; drop_lng: number | null };
+type Trip = { id: string; created_at?: string; pickup_address: string; drop_address: string; fare: number; distance_km: number; vehicle_category: string; payment_mode: string; status: string; otp: string; pickup_lat: number | null; pickup_lng: number | null; drop_lat: number | null; drop_lng: number | null };
 
 export function DriverRequests() {
   const { t } = useLanguage(); const qc = useQueryClient(); const [err, setErr] = useState(''); const [busy, setBusy] = useState('');
@@ -63,14 +64,24 @@ export function DriverRequests() {
     setBusy(''); if (error) setErr(errText(error.message, t));
     void qc.invalidateQueries({ queryKey: ['open-trips'] }); void qc.invalidateQueries({ queryKey: ['driver-active'] });
   }
+  const [now, setNow] = useState(() => Date.now());
+  const [seen, setSeen] = useState<Set<string>>(() => new Set());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  useEffect(() => { const unlock = () => unlockAlertSound(); window.addEventListener('pointerdown', unlock, { once: true }); return () => { window.removeEventListener('pointerdown', unlock); stopRideAlert(); }; }, []);
+  const live = (reqs.data ?? []).filter(r => !r.created_at || now - new Date(r.created_at).getTime() < 120000);
+  useEffect(() => {
+    const fresh = live.filter(r => !seen.has(r.id));
+    if (fresh.length) { startRideAlert(30); setSeen(s => new Set([...s, ...fresh.map(r => r.id)])); }
+    if (!live.length) stopRideAlert();
+  }, [live.map(r => r.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   if (active.data) return <DriverActive trip={active.data} />;
   return <><h2>{t('Ride requests', 'सवारी अनुरोध')}</h2>{err && <div role="alert" className="form-error">{err}</div>}
-    {reqs.data?.length ? reqs.data.map(r => <div key={r.id} className="trip-card">
-      <div className="trip-head"><strong>{r.vehicle_category}</strong><b>₹{r.fare}</b></div>
+    {live.length ? live.map(r => { const left = r.created_at ? Math.max(0, 120 - Math.floor((now - new Date(r.created_at).getTime()) / 1000)) : null; return <div key={r.id} className="trip-card">
+      <div className="trip-head"><strong>{r.vehicle_category}</strong>{left !== null && <span className="form-note">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}<b>₹{r.fare}</b></div>
       <Route p={r.pickup_address} d={r.drop_address} />
       <p className="muted">{Number(r.distance_km).toFixed(1)} km · {r.payment_mode === 'cash' ? t('Cash', 'नकद') : t('Online', 'ऑनलाइन')}</p>
-      <div className="trip-actions"><Button variant="outline" disabled={!!busy} onClick={() => act('pass_trip', r.id)}>{t('Reject', 'छोड़ें')}</Button><Button disabled={!!busy} onClick={() => act('accept_trip', r.id)}>{busy === r.id + 'accept_trip' && <Loader2 className="animate-spin" />}{t('Accept', 'स्वीकार करें')}</Button></div>
-    </div>) : <p className="muted">{t('No requests right now.', 'अभी कोई अनुरोध नहीं।')}</p>}</>;
+      <div className="trip-actions"><Button variant="outline" disabled={!!busy} onClick={() => { stopRideAlert(); void act('pass_trip', r.id); }}>{t('Reject', 'छोड़ें')}</Button><Button disabled={!!busy} onClick={() => { stopRideAlert(); void act('accept_trip', r.id); }}>{busy === r.id + 'accept_trip' && <Loader2 className="animate-spin" />}{t('Accept', 'स्वीकार करें')}</Button></div>
+    </div>; }) : <p className="muted">{t('No requests right now.', 'अभी कोई अनुरोध नहीं।')}</p>}</>;
 }
 
 function DriverActive({ trip }: { trip: Trip }) {
