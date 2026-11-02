@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,6 +8,7 @@ import { addChangeToRiderWallet } from '@/lib/wallet.functions';
 export const Route=createFileRoute('/_authenticated/app/wallet')({head:()=>({meta:[{title:'My Wallet | Tuktuki'},{name:'description',content:'View your Tuktuki balance and trip ledger.'},{property:'og:title',content:'My Wallet | Tuktuki'},{property:'og:description',content:'View your Tuktuki balance and trip ledger.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary'}]}),component:WalletPage});
 function WalletPage(){const {t}=useLanguage();const qc=useQueryClient();
  const w=useQuery({queryKey:['wallet'],queryFn:async()=>{const {data:u}=await supabase.auth.getUser();const id=u.user!.id;const [wal,led,roles,trips]=await Promise.all([supabase.from('user_wallets').select('balance').eq('user_id',id).maybeSingle(),supabase.from('ledger').select('*').eq('user_id',id).order('created_at',{ascending:false}).limit(200),supabase.from('user_roles').select('role').eq('user_id',id),supabase.from('trips').select('id,pickup_address,drop_address,fare,created_at,status,payment_mode,driver_id,rider_id,vehicle_category').or(`driver_id.eq.${id},rider_id.eq.${id}`).order('created_at',{ascending:false}).limit(100)]);const all=trips.data??[];return {id,history:all,balance:Number(wal.data?.balance??0),ledger:led.data??[],driver:!!roles.data?.some(r=>r.role==='driver'),trips:all.filter(x=>x.driver_id===id&&x.payment_mode==='cash'&&x.status==='completed')};}});
+ useEffect(()=>{const ch=supabase.channel(`wallet-${Math.random().toString(36).slice(2)}`).on('postgres_changes',{event:'*',schema:'public',table:'user_wallets'},()=>void qc.invalidateQueries({queryKey:['wallet']})).subscribe();return ()=>{void supabase.removeChannel(ch);};},[qc]);
  const [trip,setTrip]=useState('');const [amt,setAmt]=useState('');const [msg,setMsg]=useState('');
  async function adjust(){setMsg('');try{await addChangeToRiderWallet({data:{tripId:trip,amount:Number(amt)}});setMsg(t('Change added to rider wallet.','छुट्टे पैसे वॉलेट में डाल दिए।'));setAmt('');void qc.invalidateQueries({queryKey:['wallet']});}catch(e){setMsg(e instanceof Error?e.message:'Failed');}}
  const d=w.data;const dues=d&&d.balance<0?-d.balance:0;

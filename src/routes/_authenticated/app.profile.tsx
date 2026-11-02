@@ -10,6 +10,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
 import { profileEditSchema, type ProfileEdit } from '@/lib/profile-rules';
 import { updateMyProfile } from '@/lib/profile.functions';
+import { ProfileAvatar, ChangePassword } from '@/components/profile-extras';
 
 export const Route = createFileRoute('/_authenticated/app/profile')({
   head: () => ({ meta: [
@@ -89,6 +90,7 @@ function ProfilePage() {
   }
   return <section className="app-page">
     <h1>{t('My Profile', 'मेरी प्रोफ़ाइल')}</h1>
+    {x?.p && <ProfileAvatar userId={x.p.id} path={x.p.photo_path} name={`${x.p.first_name} ${x.p.last_name}`} onSaved={() => void qc.invalidateQueries({ queryKey: ['my-profile'] })} />}
     <div className="panel">{x?.driver ? <>
       <p className="muted">{t('Switch mode with the same number', 'एक ही नंबर से मोड बदलें')}</p>
       <div className="mode-switch">{(['rider', 'driver'] as const).map(m => <Button key={m} variant={mode === m ? 'default' : 'outline'} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'rider' ? t('🚶 Rider mode', '🚶 सवारी मोड') : t('🛺 Driver mode', '🛺 ड्राइवर मोड')}</Button>)}</div>
@@ -118,5 +120,6 @@ function ProfilePage() {
       {row(t('Category', 'श्रेणी'), x.d.vehicle_category)}{row(t('Make / model', 'कंपनी / मॉडल'), [x.d.vehicle_make, x.d.vehicle_model].filter(Boolean).join(' '))}
       {row(t('Vehicle number', 'गाड़ी नंबर'), x.d.vehicle_number)}{row(t('Fuel', 'ईंधन'), x.d.fuel_type)}{row(t('Registration year', 'रजिस्ट्रेशन वर्ष'), x.d.registration_year)}{row(t('Verification', 'सत्यापन'), x.d.is_verified ? t('Verified', 'सत्यापित') : t('Pending', 'बाकी'))}
     </div></>}
+    {x?.p && <ChangePassword phone={x.p.phone} />}
   </section>;
 }

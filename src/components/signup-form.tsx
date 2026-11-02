@@ -1,3 +1,4 @@
+import { compressImage } from '@/lib/image-compress';
 import { useState, useEffect, type FormEvent } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
@@ -39,7 +40,7 @@ export function SignupForm({role,data}:{role:'driver'|'rider';data:Data}){
    const missing=missingFields(visible as SignupField[],values);if(missing.length)throw new Error(`${t('Complete','भरें')}: ${missing.map(f=>language==='hi'?f.label_hi??f.label_en:f.label_en).join(', ')}`);
    if(step===2&&active.some(f=>f.field_key==='registration_year')&&values['registration_year']&&!vehicleYearAllowed(Number(values['registration_year']),new Date().getFullYear()))throw new Error(t('Your vehicle must be no more than 10 years old.','वाहन 10 वर्ष से अधिक पुराना नहीं होना चाहिए।'));
    if(step<3){setStep(step+1);return;}if(!terms)throw new Error(t('Please accept the declaration.','कृपया घोषणा स्वीकार करें।'));if(!account)throw new Error('Please sign in again.');
-   const uploaded={...values};for(const f of active){const file=files[f.field_key];if(!file)continue; const path=`${account}/${f.field_key}/${crypto.randomUUID()}.${file.name.split('.').pop()?.toLowerCase()}`;const bucket=f.field_key==='driver_photo'?'profile-photos':'driver-documents';const {error:uploadError}=await supabase.storage.from(bucket).upload(path,file);if(uploadError)throw uploadError;uploaded[f.field_key]=path;setValues(v=>({...v,[f.field_key]:path}));}
+   const uploaded={...values};for(const f of active){const raw=files[f.field_key];if(!raw)continue;const file=await compressImage(raw,f.field_key==='driver_photo'?600:1600,0.8); const path=`${account}/${f.field_key}/${crypto.randomUUID()}.${file.name.split('.').pop()?.toLowerCase()}`;const bucket=f.field_key==='driver_photo'?'profile-photos':'driver-documents';const {error:uploadError}=await supabase.storage.from(bucket).upload(path,file);if(uploadError)throw uploadError;uploaded[f.field_key]=path;setValues(v=>({...v,[f.field_key]:path}));}
    const allowed=new Set(active.map(f=>f.field_key));const clean=Object.fromEntries(Object.entries(uploaded).filter(([key])=>allowed.has(key)||['vehicle_subtype','fuel_type','emergency_phone'].includes(key)));
    const documents=documentGroups.filter(g=>[g.file,g.number,g.expiry].some(key=>key&&clean[key])).map(g=>({document_type:g.type,file_url:g.file?clean[g.file]:undefined,document_number:g.number?clean[g.number]:undefined,expiry_date:g.expiry?clean[g.expiry]:undefined}));
    await save({data:{values:clean,terms,documents}});setFinished(true);
