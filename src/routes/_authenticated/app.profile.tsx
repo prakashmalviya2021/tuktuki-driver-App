@@ -11,6 +11,7 @@ import { useLanguage } from '@/components/language';
 import { profileEditSchema, type ProfileEdit } from '@/lib/profile-rules';
 import { updateMyProfile } from '@/lib/profile.functions';
 import { ProfileAvatar, ChangePassword } from '@/components/profile-extras';
+import { DriverUpiCard } from '@/components/trip-extras';
 
 export const Route = createFileRoute('/_authenticated/app/profile')({
   head: () => ({ meta: [
@@ -120,6 +121,7 @@ function ProfilePage() {
       {row(t('Category', 'श्रेणी'), x.d.vehicle_category)}{row(t('Make / model', 'कंपनी / मॉडल'), [x.d.vehicle_make, x.d.vehicle_model].filter(Boolean).join(' '))}
       {row(t('Vehicle number', 'गाड़ी नंबर'), x.d.vehicle_number)}{row(t('Fuel', 'ईंधन'), x.d.fuel_type)}{row(t('Registration year', 'रजिस्ट्रेशन वर्ष'), x.d.registration_year)}{row(t('Verification', 'सत्यापन'), x.d.is_verified ? t('Verified', 'सत्यापित') : t('Pending', 'बाकी'))}
     </div></>}
+    {x?.p && x.driver && <DriverUpiCard userId={x.p.id} name={`${x.p.first_name} ${x.p.last_name}`} />}
     {x?.p && <ChangePassword phone={x.p.phone} />}
   </section>;
 }

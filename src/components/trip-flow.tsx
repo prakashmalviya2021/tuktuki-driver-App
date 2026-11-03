@@ -31,7 +31,7 @@ function TripMap(props: { pickup: LatLng | null; drop: LatLng | null; route?: La
 }
 const pt = (a: number | null, b: number | null): LatLng | null => (a != null && b != null ? [a, b] : null);
 
-type Party = { rider?: { name: string; phone: string } | null; driver?: { name: string; phone: string; vehicle?: string; model?: string; rating?: number | null; ratings?: number } | null; rider_has_dob?: boolean };
+type Party = { rider?: { name: string; phone: string } | null; driver?: { name: string; phone: string; vehicle?: string; model?: string; rating?: number | null; ratings?: number; photo?: string | null; upi?: string | null } | null; rider_has_dob?: boolean };
 const errText = (m: string, t: (e: string, h: string) => string) =>
   m.includes('wrong code') ? t('Wrong confirmation code.', 'गलत कन्फर्मेशन कोड।')
   : m.includes('already taken') ? t('Another driver took this ride.', 'यह सवारी किसी और ड्राइवर ने ले ली।')
