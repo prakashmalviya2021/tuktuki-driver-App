@@ -56,7 +56,7 @@ export function CancelWithReason({ tripId, who, onDone }: { tripId: string; who:
 }
 
 /** Round driver photo shown to the rider. */
-export function DriverPhoto({ path, name }: { path?: string | null; name: string }) {
+export function DriverPhoto({ path, name }: { path?: string | null | undefined; name: string }) {
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => { setUrl(null); if (path) void supabase.storage.from('profile-photos').createSignedUrl(path, 3600).then(r => setUrl(r.data?.signedUrl ?? null)); }, [path]);
   const initials = name.split(' ').filter(Boolean).map(s => s[0]).join('').slice(0, 2).toUpperCase() || '?';
