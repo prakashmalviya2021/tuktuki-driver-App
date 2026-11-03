@@ -207,6 +207,32 @@ export type Database = {
           },
         ]
       }
+      driver_upi: {
+        Row: {
+          updated_at: string
+          upi_id: string
+          user_id: string
+        }
+        Insert: {
+          updated_at?: string
+          upi_id: string
+          user_id: string
+        }
+        Update: {
+          updated_at?: string
+          upi_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "driver_upi_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       drivers: {
         Row: {
           aadhar_url: string | null
@@ -576,6 +602,8 @@ export type Database = {
       }
       trips: {
         Row: {
+          cancel_reason: string | null
+          cancelled_by: string | null
           created_at: string
           distance_km: number
           driver_id: string | null
@@ -602,6 +630,8 @@ export type Database = {
           vehicle_category: string
         }
         Insert: {
+          cancel_reason?: string | null
+          cancelled_by?: string | null
           created_at?: string
           distance_km?: number
           driver_id?: string | null
@@ -628,6 +658,8 @@ export type Database = {
           vehicle_category: string
         }
         Update: {
+          cancel_reason?: string | null
+          cancelled_by?: string | null
           created_at?: string
           distance_km?: number
           driver_id?: string | null
@@ -828,6 +860,10 @@ export type Database = {
       }
       become_driver: { Args: never; Returns: undefined }
       cancel_my_trip: { Args: { _trip_id: string }; Returns: undefined }
+      cancel_trip_with_reason: {
+        Args: { _reason: string; _trip_id: string }
+        Returns: undefined
+      }
       complete_cash_trip: { Args: { _trip_id: string }; Returns: undefined }
       has_role: {
         Args: {

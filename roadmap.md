@@ -22,9 +22,9 @@
 - [x] Driver ride alert: 30s beep + vibration, 2-minute countdown
 - [x] Commission auto-deduct from driver wallet on completion + admin wallet recharge page + live wallet
 - [ ] Nearest-driver-first dispatch with 2-minute hand-over loop — next
-- [ ] Cancel reason popup (rider + driver) — next
-- [ ] Driver UPI ID + free QR code — next
+- [x] Cancel reason popup (rider + driver) — next
+- [x] Driver UPI ID + free QR code — next
 - [ ] Driver document / vehicle re-upload from profile (admin approval) — next
 - [ ] Promo banner text + target + live sync; compress ad banner uploads — next
 - [ ] Admin email reset to prakashmalviya2021@gmail.com — needs admin account email set to it
-- [ ] Driver photo shown to rider during ride — next
+- [x] Driver photo shown to rider during ride — next

@@ -1,3 +1,4 @@
+import { CancelWithReason, DriverPhoto, UpiQr } from '@/components/trip-extras';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, MapPin, Flag, Star, Phone } from 'lucide-react';
@@ -30,7 +31,7 @@ function TripMap(props: { pickup: LatLng | null; drop: LatLng | null; route?: La
 }
 const pt = (a: number | null, b: number | null): LatLng | null => (a != null && b != null ? [a, b] : null);
 
-type Party = { rider?: { name: string; phone: string } | null; driver?: { name: string; phone: string; vehicle?: string; model?: string; rating?: number | null; ratings?: number } | null; rider_has_dob?: boolean };
+type Party = { rider?: { name: string; phone: string } | null; driver?: { name: string; phone: string; vehicle?: string; model?: string; rating?: number | null; ratings?: number; photo?: string | null; upi?: string | null } | null; rider_has_dob?: boolean };
 const errText = (m: string, t: (e: string, h: string) => string) =>
   m.includes('wrong code') ? t('Wrong confirmation code.', 'गलत कन्फर्मेशन कोड।')
   : m.includes('already taken') ? t('Another driver took this ride.', 'यह सवारी किसी और ड्राइवर ने ले ली।')
@@ -104,6 +105,7 @@ function DriverActive({ trip }: { trip: Trip }) {
       <Button className="w-full" disabled={code.length !== 4 || busy} onClick={() => run('start_trip', { _code: code })}>{t('Start Ride', 'सवारी शुरू करें')}</Button></>
       : confirm ? <div className="cash-box"><p>{t('Collect cash from rider', 'सवारी से नकद लें')}: <b>₹{trip.fare}</b></p><Button className="w-full" disabled={busy} onClick={() => run('complete_cash_trip', {})}>{t('Cash Collected', 'नकद प्राप्त हुआ')}</Button></div>
       : <Button className="w-full" onClick={() => setConfirm(true)}>{t('Complete Ride', 'यात्रा समाप्त करें')}</Button>}
+    {trip.status === 'accepted' && <CancelWithReason tripId={trip.id} who="driver" onDone={() => void qc.invalidateQueries({ queryKey: ['driver-active'] })} />}
   </div>;
 }
 
@@ -129,7 +131,6 @@ function RiderCard({ trip, refresh }: { trip: Trip; refresh: () => void }) {
   const loc = useQuery({ queryKey: ['driver-loc', trip.id], enabled: trip.status === 'accepted' || trip.status === 'in_progress', refetchInterval: 12000, queryFn: async () => { const { data } = await supabase.rpc('trip_driver_location' as never, { _trip_id: trip.id } as never); const j = data as { lat: number | null; lng: number | null } | null; return j ? pt(j.lat, j.lng) : null; } });
   const live = useLiveRoute(trip.status === 'accepted' ? loc.data ?? null : trip.status === 'in_progress' ? pick : null, trip.status === 'accepted' ? pick : drop);
   useEffect(() => { if (trip.status === 'accepted') party.refetch(); }, [trip.status]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function cancel() { setBusy(true); await supabase.rpc('cancel_my_trip' as never, { _trip_id: trip.id } as never); setBusy(false); refresh(); }
   async function rate() { setBusy(true); await supabase.rpc('rate_trip' as never, { _trip_id: trip.id, _stars: stars, _comment: comment } as never); setBusy(false); refresh(); }
   if (trip.status === 'completed') return <div className="trip-card active"><h2>{t('Ride complete — thank you!', 'यात्रा समाप्त - धन्यवाद!')}</h2><p>₹{trip.fare} {t('paid in cash', 'नकद भुगतान')}</p>
     {d && <p className="muted">{t('Rate', 'रेटिंग दें')} {d.name}</p>}
@@ -143,8 +144,9 @@ function RiderCard({ trip, refresh }: { trip: Trip; refresh: () => void }) {
     {trip.status === 'in_progress' && live && <p className="route-info">🛣️ {live.km.toFixed(1)} km · ⏱ {live.minutes} {t('min to drop', 'मिनट ड्रॉप तक')}</p>}
     <Route p={trip.pickup_address} d={trip.drop_address} />
     <TripMap pickup={pick} drop={drop} route={live?.line} driver={loc.data ?? null} />
-    {d && <p><strong>{d.name}</strong>{d.rating ? ` · ★ ${d.rating} (${d.ratings})` : ''}<br /><span className="muted">{d.model} {d.vehicle}</span><br /><a href={`tel:${d.phone}`}><Phone size={14} /> {d.phone}</a></p>}
+    {d && <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><DriverPhoto path={d.photo} name={d.name} /><p><strong>{d.name}</strong>{d.rating ? ` · ★ ${d.rating} (${d.ratings})` : ''}<br /><span className="muted">{d.model} {d.vehicle}</span><br /><a href={`tel:${d.phone}`}><Phone size={14} /> {d.phone}</a></p></div>}
+    {d?.upi && trip.status === 'in_progress' && <div className="cash-box"><p>{t('Pay by UPI (optional)', 'UPI से भुगतान (वैकल्पिक)')}</p><UpiQr upi={d.upi} name={d.name} amount={Number(trip.fare)} /></div>}
     {trip.status === 'accepted' && <div className="cash-box"><p>{party.data?.rider_has_dob ? t('Tell the driver your birth day + month as code (e.g. 14 Nov → 1411)', 'ड्राइवर को अपनी जन्म तिथि का दिन+महीना कोड बताएँ (जैसे 14 नवंबर → 1411)') : <>{t('Your code', 'आपका कोड')}: <b>{trip.otp}</b></>}</p></div>}
-    {trip.status !== 'in_progress' && <Button variant="outline" className="w-full" disabled={busy} onClick={cancel}>{t('Cancel ride', 'सवारी रद्द करें')}</Button>}
+    {trip.status !== 'in_progress' && <CancelWithReason tripId={trip.id} who="rider" onDone={refresh} />}
   </div>;
 }
