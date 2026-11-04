@@ -10,7 +10,7 @@ import vehicles from '@/assets/vehicles.png';
 import { useEffect, useState } from 'react';
 import { adsNear } from '@/lib/ad-geo';
 import { useAdVisibility } from '@/components/ad-visibility';
-const homeOptions=queryOptions({queryKey:['signup-data'],queryFn:()=>getSignupData(),staleTime:30_000});
+const homeOptions=queryOptions({queryKey:['signup-data'],queryFn:()=>getSignupData(),staleTime:15_000,refetchInterval:20_000});
 export const Route = createFileRoute("/")({
   loader:({context})=>context.queryClient.ensureQueryData(homeOptions),
   head:()=>({meta:[{title:'Tuktuki · Your town. Your ride.'},{name:'description',content:'Local rides and new opportunities in Malwa. Join Tuktuki as a rider or driver.'},{property:'og:title',content:'Tuktuki · Your town. Your ride.'},{property:'og:description',content:'Ride with your community. Join Tuktuki with your mobile number.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}),
