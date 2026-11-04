@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/components/language";
 import { PlaceInput } from "@/components/place-input";
+import { compressImage } from "@/lib/image-compress";
 import { currentPosition, reverseGeocode, type Place } from "@/lib/geo";
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
@@ -58,6 +59,8 @@ function AdsAdmin() {
     radius: "50",
     link: "",
     target: "both",
+    headline: "",
+    details: "",
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -68,7 +71,7 @@ function AdsAdmin() {
     try {
       for (const file of Array.from(files)) {
         const path = `${crypto.randomUUID()}-${file.name.replace(/[^\w.]/g, "_")}`;
-        const up = await supabase.storage.from("ad-banners").upload(path, file);
+        const up = await supabase.storage.from("ad-banners").upload(path, await compressImage(file, 1280));
         if (up.error) throw up.error;
         const { error } = await supabase
           .from("advertisements")
@@ -76,6 +79,8 @@ function AdsAdmin() {
             banner_url: path,
             destination_link: f.link || null,
             target_app: f.target,
+            headline: f.headline || null,
+            details: f.details || null,
             status: "active",
             target_city: f.city,
             target_latitude: Number(f.lat),
@@ -161,6 +166,8 @@ function AdsAdmin() {
           {inp("lat", t("Centre latitude", "अक्षांश"), "number")}
           {inp("lng", t("Centre longitude", "देशांतर"), "number")}
         </div>
+        {inp("headline", t("Offer headline (optional)", "ऑफ़र शीर्षक (वैकल्पिक)"))}
+        {inp("details", t("Offer details (optional)", "ऑफ़र विवरण (वैकल्पिक)"))}
         {inp("link", t("Link (optional)", "लिंक (वैकल्पिक)"), "url")}
         <label className="field">
           <span>{t("Show in", "कहाँ दिखाएँ")}</span>
@@ -183,6 +190,8 @@ function AdsAdmin() {
         {ads.data?.map((a) => (
           <div key={a.id} className="panel">
             {a.preview && <img src={a.preview} alt="" className="ad-thumb" />}
+            {a.headline && <strong>{a.headline}</strong>}
+            {a.details && <span>{a.details}</span>}
             <span className="muted">
               {a.target_city ?? "—"} · {a.target_radius_km} km · {a.target_app}
             </span>
