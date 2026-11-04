@@ -1,29 +1,33 @@
 import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { profileEditSchema, isDuplicateMobile } from '@/lib/profile-rules';
+import { profileSaveSchema, isDuplicateMobile, isPhoneLogin } from '@/lib/profile-rules';
 
 export const updateMyProfile = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator(profileEditSchema)
+  .inputValidator(profileSaveSchema)
   .handler(async ({ data, context }) => {
     const { data: own, error: readError } = await context.supabase.from('profiles').select('id').eq('id', context.userId).single();
     if (readError || !own) return { saved: false, error: 'unavailable' } as const;
-    // Privileged Auth updates are restricted to the verified caller's own ID.
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    const phoneLogin = isPhoneLogin(authUser?.user?.email);
+    const names = { first_name: data.first_name.trim(), last_name: data.last_name.trim(), emergency_phone: data.emergency_phone ? data.emergency_phone : null, updated_at: new Date().toISOString() };
+
+    if (!phoneLogin) {
+      // Email-login accounts (admin): keep their login and phone, save the rest directly.
+      const { error } = await supabaseAdmin.from('profiles').update(names).eq('id', context.userId);
+      return error ? { saved: false, error: 'unavailable' } as const : { saved: true } as const;
+    }
+    if (!data.phone) return { saved: false, error: 'unavailable' } as const;
     const { data: existing, error: lookupError } = await supabaseAdmin.from('profiles').select('id').eq('phone', data.phone).neq('id', context.userId).maybeSingle();
     if (lookupError) return { saved: false, error: 'unavailable' } as const;
     if (existing) return { saved: false, error: 'duplicate_mobile' } as const;
-    // The Auth lifecycle trigger saves profile fields in the same transaction.
     const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, {
       email: `${data.phone}@tuktuki.local`, email_confirm: true,
-      user_metadata: { ...data, profile_edit: { ...data, revision: crypto.randomUUID() } },
+      user_metadata: { ...authUser?.user?.user_metadata, ...data, profile_edit: { ...data, revision: crypto.randomUUID() } },
     });
     if (error) return { saved: false, error: isDuplicateMobile(error) ? 'duplicate_mobile' : 'unavailable' } as const;
-    // Direct write so the profile is saved even if the Auth sync trigger is absent.
-    const { error: upError } = await supabaseAdmin.from('profiles').update({
-      first_name: data.first_name.trim(), last_name: data.last_name.trim(), phone: data.phone,
-      emergency_phone: data.emergency_phone ? data.emergency_phone : null, updated_at: new Date().toISOString(),
-    }).eq('id', context.userId);
+    const { error: upError } = await supabaseAdmin.from('profiles').update({ ...names, phone: data.phone }).eq('id', context.userId);
     if (upError) return { saved: false, error: isDuplicateMobile(upError) ? 'duplicate_mobile' : 'unavailable' } as const;
     return { saved: true } as const;
   });

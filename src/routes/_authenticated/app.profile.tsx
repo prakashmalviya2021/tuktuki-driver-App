@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useAppMode } from '@/lib/mode';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
-import { profileEditSchema, type ProfileEdit } from '@/lib/profile-rules';
+import { profileSaveSchema, isPhoneLogin, type ProfileSave as ProfileEdit } from '@/lib/profile-rules';
 import { updateMyProfile } from '@/lib/profile.functions';
 import { ProfileAvatar, ChangePassword } from '@/components/profile-extras';
 import { DriverUpiCard } from '@/components/trip-extras';
@@ -46,7 +46,7 @@ function ProfilePage() {
     ]);
     if (p.error || d.error) throw new Error('Unable to load profile.');
     const email = u.user.email ?? '';
-    return { driver: Boolean(d.data), p: p.data, d: d.data, email: email.endsWith('@tuktuki.local') ? '—' : email };
+    return { driver: Boolean(d.data), p: p.data, d: d.data, phoneLogin: isPhoneLogin(u.user.email), email: email.endsWith('@tuktuki.local') ? '—' : email };
   } });
   const x = q.data;
   const { mode, setMode } = useAppMode(x?.driver);
@@ -54,14 +54,14 @@ function ProfilePage() {
 
   function edit() {
     if (!x?.p) return;
-    setValues({ first_name: x.p.first_name, last_name: x.p.last_name, phone: x.p.phone, emergency_phone: x.p.emergency_phone ?? '' });
+    setValues({ first_name: x.p.first_name, last_name: x.p.last_name, phone: isPhoneLogin(`${x.p.phone}@tuktuki.local`) && x.phoneLogin ? x.p.phone : '', emergency_phone: x.p.emergency_phone ?? '' });
     setError(''); setSuccess(''); setEditing(true);
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(''); setSuccess('');
-    const parsed = profileEditSchema.safeParse(values);
-    if (!parsed.success) {
+    const parsed = profileSaveSchema.safeParse(values);
+    if (!parsed.success || (x?.phoneLogin && !parsed.data.phone)) {
       setError(t('Enter first and last name, a 10-digit mobile number, and a valid emergency number or leave it blank.', 'नाम और उपनाम भरें, मोबाइल में 10 अंक डालें; आपातकालीन नंबर में 10 अंक डालें या खाली छोड़ें।'));
       return;
     }
@@ -109,7 +109,7 @@ function ProfilePage() {
       {([
         ['first_name', t('First name', 'नाम')], ['last_name', t('Last name', 'उपनाम')],
         ['phone', t('Mobile', 'मोबाइल')], ['emergency_phone', t('Emergency mobile', 'आपातकालीन मोबाइल')],
-      ] as const).map(([key, label]) => <label className="field" key={key} htmlFor={`profile-${key}`}>
+      ] as const).filter(([key]) => key !== 'phone' || x?.phoneLogin).map(([key, label]) => <label className="field" key={key} htmlFor={`profile-${key}`}>
         {label}<Input id={`profile-${key}`} type={key.includes('phone') ? 'tel' : 'text'} inputMode={key.includes('phone') ? 'numeric' : 'text'} autoComplete={key === 'phone' ? 'tel-national' : key === 'first_name' ? 'given-name' : key === 'last_name' ? 'family-name' : 'off'} maxLength={key.includes('phone') ? 10 : 100} required={key !== 'emergency_phone'} value={values[key]} disabled={saving} onChange={e => { setValues(v => ({ ...v, [key]: e.target.value })); setError(''); }} />
       </label>)}
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}><Save size={16} />{saving ? t('Saving…', 'सेव हो रहा है…') : t('Save changes', 'बदलाव सेव करें')}</Button><Button type="button" variant="outline" disabled={saving} onClick={() => { setEditing(false); setError(''); }}><X size={16} />{t('Cancel', 'रद्द करें')}</Button></div>
