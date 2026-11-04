@@ -51,13 +51,9 @@ export function DriverRequests() {
   const { t } = useLanguage(); const qc = useQueryClient(); const [err, setErr] = useState(''); const [busy, setBusy] = useState('');
   const active = useQuery({ queryKey: ['driver-active'], queryFn: async () => { const { data: u } = await supabase.auth.getUser(); const { data } = await supabase.from('trips').select('*').eq('driver_id', u.user!.id).in('status', ['accepted', 'in_progress']).maybeSingle(); return data as Trip | null; }, refetchInterval: 8000 });
   const reqs = useQuery({ queryKey: ['open-trips'], enabled: !active.data, queryFn: async () => {
-    const { data: passes } = await supabase.from('trip_passes' as never).select('trip_id');
-    const skip = new Set(((passes ?? []) as { trip_id: string }[]).map(x => x.trip_id));
-    const { data: u } = await supabase.auth.getUser();
-    const { data: dp } = await supabase.from('driver_profiles').select('vehicle_category').eq('user_id', u.user!.id).maybeSingle();
-    if (!dp?.vehicle_category) return [] as Trip[];
-    const { data } = await supabase.from('trips').select('*').eq('status', 'requested').eq('vehicle_category', dp.vehicle_category).order('created_at', { ascending: false }).limit(20);
-    return ((data ?? []) as Trip[]).filter(r => !skip.has(r.id));
+    const { data, error } = await supabase.rpc('my_dispatch_trips' as never);
+    if (error) throw error;
+    return (data ?? []) as unknown as Trip[];
   }, refetchInterval: 8000 });
   async function act(fn: string, id: string) {
     setErr(''); setBusy(id + fn);
