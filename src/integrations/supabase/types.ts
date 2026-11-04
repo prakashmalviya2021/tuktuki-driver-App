@@ -19,6 +19,8 @@ export type Database = {
           banner_url: string
           created_at: string
           destination_link: string | null
+          details: string | null
+          headline: string | null
           id: number
           sort_order: number
           status: string | null
@@ -32,6 +34,8 @@ export type Database = {
           banner_url: string
           created_at?: string
           destination_link?: string | null
+          details?: string | null
+          headline?: string | null
           id?: number
           sort_order?: number
           status?: string | null
@@ -45,6 +49,8 @@ export type Database = {
           banner_url?: string
           created_at?: string
           destination_link?: string | null
+          details?: string | null
+          headline?: string | null
           id?: number
           sort_order?: number
           status?: string | null
@@ -871,6 +877,43 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      my_dispatch_trips: {
+        Args: never
+        Returns: {
+          cancel_reason: string | null
+          cancelled_by: string | null
+          created_at: string
+          distance_km: number
+          driver_id: string | null
+          driver_travelled_km: number
+          drop_address: string
+          drop_changes: Json
+          drop_lat: number | null
+          drop_lng: number | null
+          fare: number
+          id: string
+          otp: string
+          payment_mode: string
+          payment_status: string
+          pickup_address: string
+          pickup_lat: number | null
+          pickup_lng: number | null
+          rider_id: string
+          sos_at: string | null
+          sos_lat: number | null
+          sos_lng: number | null
+          sos_triggered: boolean
+          status: string
+          updated_at: string
+          vehicle_category: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "trips"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       my_driver_rating: { Args: never; Returns: Json }
       pass_trip: { Args: { _trip_id: string }; Returns: undefined }
