@@ -21,10 +21,10 @@
 - [x] Forgot password via mobile + DOB
 - [x] Driver ride alert: 30s beep + vibration, 2-minute countdown
 - [x] Commission auto-deduct from driver wallet on completion + admin wallet recharge page + live wallet
-- [ ] Nearest-driver-first dispatch with 2-minute hand-over loop — next
+- [x] Nearest-driver-first dispatch with 2-minute hand-over loop
 - [x] Cancel reason popup (rider + driver) — next
 - [x] Driver UPI ID + free QR code — next
-- [ ] Driver document / vehicle re-upload from profile (admin approval) — next
-- [ ] Promo banner text + target + live sync; compress ad banner uploads — next
+- [x] Driver document / vehicle re-upload from profile (admin approval)
+- [x] Promo banner text + target + live sync; compress ad banner uploads
 - [ ] Admin email reset to prakashmalviya2021@gmail.com — needs admin account email set to it
 - [x] Driver photo shown to rider during ride — next
