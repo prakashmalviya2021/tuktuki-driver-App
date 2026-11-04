@@ -65,7 +65,7 @@ export function DriverRequests() {
   const [seen, setSeen] = useState<Set<string>>(() => new Set());
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
   useEffect(() => { const unlock = () => unlockAlertSound(); window.addEventListener('pointerdown', unlock, { once: true }); return () => { window.removeEventListener('pointerdown', unlock); stopRideAlert(); }; }, []);
-  const live = (reqs.data ?? []).filter(r => !r.created_at || now - new Date(r.created_at).getTime() < 120000);
+  const live = reqs.data ?? [];
   useEffect(() => {
     const fresh = live.filter(r => !seen.has(r.id));
     if (fresh.length) { startRideAlert(30); setSeen(s => new Set([...s, ...fresh.map(r => r.id)])); }
@@ -73,7 +73,7 @@ export function DriverRequests() {
   }, [live.map(r => r.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
   if (active.data) return <DriverActive trip={active.data} />;
   return <><h2>{t('Ride requests', 'सवारी अनुरोध')}</h2>{err && <div role="alert" className="form-error">{err}</div>}
-    {live.length ? live.map(r => { const left = r.created_at ? Math.max(0, 120 - Math.floor((now - new Date(r.created_at).getTime()) / 1000)) : null; return <div key={r.id} className="trip-card">
+    {live.length ? live.map(r => { const left = r.created_at ? 120 - (Math.floor((now - new Date(r.created_at).getTime()) / 1000) % 120) : null; return <div key={r.id} className="trip-card">
       <div className="trip-head"><strong>{r.vehicle_category}</strong>{left !== null && <span className="form-note">⏱ {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>}<b>₹{r.fare}</b></div>
       <Route p={r.pickup_address} d={r.drop_address} />
       <p className="muted">{Number(r.distance_km).toFixed(1)} km · {r.payment_mode === 'cash' ? t('Cash', 'नकद') : t('Online', 'ऑनलाइन')}</p>
