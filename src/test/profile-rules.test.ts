@@ -25,5 +25,6 @@ describe('Profile editing rules', () => {
 import { profileSaveSchema, isPhoneLogin } from '@/lib/profile-rules';
 describe('admin/email account profile save', () => {
   it('accepts a name-only save with empty phone', () => expect(profileSaveSchema.safeParse({ first_name: 'Prakash', last_name: 'Malviya', phone: '', emergency_phone: '' }).success).toBe(true));
+  it('accepts an empty surname', () => expect(profileSaveSchema.safeParse({ first_name: 'Harpal', last_name: '', phone: '9876543210', emergency_phone: '' }).success).toBe(true));
   it('detects phone logins only for 10-digit tuktuki emails', () => { expect(isPhoneLogin('7974349997@tuktuki.local')).toBe(true); expect(isPhoneLogin('pm6269768@gmail.com')).toBe(false); });
 });
