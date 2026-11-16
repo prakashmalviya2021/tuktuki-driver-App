@@ -65,39 +65,56 @@ function AdsAdmin() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   async function upload() {
-    if (!files?.length) return;
-    setBusy(true);
-    setMsg("");
-    try {
+  if (!files?.length && !f.headline.trim()) return;
+  setBusy(true);
+  setMsg("");
+  try {
+    if (files?.length) {
       for (const file of Array.from(files)) {
         const path = `${crypto.randomUUID()}-${file.name.replace(/[^\w.]/g, "_")}`;
         const up = await supabase.storage.from("ad-banners").upload(path, await compressImage(file, 1280));
         if (up.error) throw up.error;
-        const { error } = await supabase
-          .from("advertisements")
-          .insert({
-            banner_url: path,
-            destination_link: f.link || null,
-            target_app: f.target,
-            headline: f.headline || null,
-            details: f.details || null,
-            status: "active",
-            target_city: f.city,
-            target_latitude: Number(f.lat),
-            target_longitude: Number(f.lng),
-            target_radius_km: Number(f.radius) || 50,
-          });
+        const { error } = await supabase.from("advertisements").insert({
+          banner_url: path,
+          destination_link: f.link || null,
+          target_app: f.target,
+          headline: f.headline || null,
+          details: f.details || null,
+          status: "active",
+          target_city: f.city,
+          target_latitude: Number(f.lat),
+          target_longitude: Number(f.lng),
+          target_radius_km: Number(f.radius) || 50,
+        });
         if (error) throw error;
       }
       setMsg(t(`${files.length} ad(s) added.`, `${files.length} विज्ञापन जोड़े गए।`));
       setFiles(null);
-      void ads.refetch();
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : "Upload failed");
-    } finally {
-      setBusy(false);
+    } else {
+      // बिना फ़ोटो वाला टेक्स्ट विज्ञापन
+      const { error } = await supabase.from("advertisements").insert({
+        banner_url: "text",
+        destination_link: f.link || null,
+        target_app: f.target,
+        headline: f.headline.trim(),
+        details: f.details.trim() || null,
+        status: "active",
+        target_city: f.city,
+        target_latitude: Number(f.lat),
+        target_longitude: Number(f.lng),
+        target_radius_km: Number(f.radius) || 50,
+      });
+      if (error) throw error;
+      setMsg(t("Text ad added successfully.", "टेक्स्ट विज्ञापन सफलतापूर्वक जोड़ा गया।"));
     }
+    setF((prev) => ({ ...prev, headline: "", details: "", link: "" }));
+    void ads.refetch();
+  } catch (e) {
+    setMsg(e instanceof Error ? e.message : "Upload failed");
+  } finally {
+    setBusy(false);
   }
+}
   async function toggle(id: number, status: string | null) {
     await supabase
       .from("advertisements")
@@ -177,10 +194,10 @@ function AdsAdmin() {
             <option value="driver">{t("Driver", "ड्राइवर")}</option>
           </select>
         </label>
-        <Button disabled={!files?.length || busy} onClick={upload}>
-          {busy ? <Loader2 className="animate-spin" /> : <Upload />}
-          {t("Upload ads", "विज्ञापन अपलोड करें")}
-        </Button>
+        <Button disabled={(!files?.length && !f.headline.trim()) || busy} onClick={upload}>
+  {busy ? <Loader2 className="animate-spin" /> : <Upload />}
+  {files?.length ? t("Upload ads", "विज्ञापन अपलोड करें") : t("Publish Text Ad", "टेक्स्ट विज्ञापन प्रकाशित करें")}
+</Button>
         {msg && <p className="form-note">{msg}</p>}
       </div>
       <h2>
