@@ -3,7 +3,7 @@ import { z } from 'zod';
 const mobile = z.string().trim().regex(/^[0-9]{10}$/, 'Enter a 10-digit mobile number.');
 export const profileEditSchema = z.object({
   first_name: z.string().trim().min(1, 'Enter your first name.').max(100),
-  last_name: z.string().trim().min(1, 'Enter your last name.').max(100),
+  last_name: z.string().trim().max(100).default(''),
   phone: mobile,
   emergency_phone: z.union([mobile, z.literal('')]),
 }).strict();

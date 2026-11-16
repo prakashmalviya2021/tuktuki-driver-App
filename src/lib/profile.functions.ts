@@ -6,8 +6,6 @@ export const updateMyProfile = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator(profileSaveSchema)
   .handler(async ({ data, context }) => {
-    const { data: own, error: readError } = await context.supabase.from('profiles').select('id').eq('id', context.userId).single();
-    if (readError || !own) return { saved: false, error: 'unavailable' } as const;
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
     const phoneLogin = isPhoneLogin(authUser?.user?.email);
@@ -15,7 +13,9 @@ export const updateMyProfile = createServerFn({ method: 'POST' })
 
     if (!phoneLogin) {
       // Email-login accounts (admin): keep their login and phone, save the rest directly.
-      const { error } = await supabaseAdmin.from('profiles').update(names).eq('id', context.userId);
+      const { data: row } = await supabaseAdmin.from('profiles').select('phone').eq('id', context.userId).maybeSingle();
+      const { error } = await supabaseAdmin.from('profiles').upsert({ id: context.userId, phone: row?.phone ?? 'admin', ...names });
+      if (error) console.error('profile save failed', error.message);
       return error ? { saved: false, error: 'unavailable' } as const : { saved: true } as const;
     }
     if (!data.phone) return { saved: false, error: 'unavailable' } as const;
@@ -27,7 +27,8 @@ export const updateMyProfile = createServerFn({ method: 'POST' })
       user_metadata: { ...authUser?.user?.user_metadata, ...data, profile_edit: { ...data, revision: crypto.randomUUID() } },
     });
     if (error) return { saved: false, error: isDuplicateMobile(error) ? 'duplicate_mobile' : 'unavailable' } as const;
-    const { error: upError } = await supabaseAdmin.from('profiles').update({ ...names, phone: data.phone }).eq('id', context.userId);
+    const { error: upError } = await supabaseAdmin.from('profiles').upsert({ id: context.userId, ...names, phone: data.phone });
+    if (upError) console.error('profile save failed', upError.message);
     if (upError) return { saved: false, error: isDuplicateMobile(upError) ? 'duplicate_mobile' : 'unavailable' } as const;
     return { saved: true } as const;
   });
