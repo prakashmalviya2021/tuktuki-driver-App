@@ -110,7 +110,7 @@ function ProfilePage() {
         ['first_name', t('First name', 'नाम')], ['last_name', t('Last name', 'उपनाम')],
         ['phone', t('Mobile', 'मोबाइल')], ['emergency_phone', t('Emergency mobile', 'आपातकालीन मोबाइल')],
       ] as const).filter(([key]) => key !== 'phone' || x?.phoneLogin).map(([key, label]) => <label className="field" key={key} htmlFor={`profile-${key}`}>
-        {label}<Input id={`profile-${key}`} type={key.includes('phone') ? 'tel' : 'text'} inputMode={key.includes('phone') ? 'numeric' : 'text'} autoComplete={key === 'phone' ? 'tel-national' : key === 'first_name' ? 'given-name' : key === 'last_name' ? 'family-name' : 'off'} maxLength={key.includes('phone') ? 10 : 100} required={key !== 'emergency_phone'} value={values[key]} disabled={saving} onChange={e => { setValues(v => ({ ...v, [key]: e.target.value })); setError(''); }} />
+        {label}<Input id={`profile-${key}`} type={key.includes('phone') ? 'tel' : 'text'} inputMode={key.includes('phone') ? 'numeric' : 'text'} autoComplete={key === 'phone' ? 'tel-national' : key === 'first_name' ? 'given-name' : key === 'last_name' ? 'family-name' : 'off'} maxLength={key.includes('phone') ? 10 : 100} required={key === 'first_name' || key === 'phone'} value={values[key]} disabled={saving} onChange={e => { setValues(v => ({ ...v, [key]: e.target.value })); setError(''); }} />
       </label>)}
       <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}><Save size={16} />{saving ? t('Saving…', 'सेव हो रहा है…') : t('Save changes', 'बदलाव सेव करें')}</Button><Button type="button" variant="outline" disabled={saving} onClick={() => { setEditing(false); setError(''); }}><X size={16} />{t('Cancel', 'रद्द करें')}</Button></div>
     </form> : <>
