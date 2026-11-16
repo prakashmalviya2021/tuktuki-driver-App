@@ -19,3 +19,4 @@
 - Use one root auth subscriber and shared language provider — why: session changes and language selection must stay consistent across pages.
 - Money moves (e.g. change adjuster) are service-role-only SQL functions called from authenticated server functions after verifying the caller — why: signed-in users must not call security-definer money functions directly.
 - Maps use Google Maps JS API loaded via src/lib/google-maps.ts with VITE_GOOGLE_MAPS_API_KEY (never hardcoded); search/geocode/routes live in src/lib/geo.ts; rider/driver mode is a local screen preference only, driver actions are still role-checked in SQL — why: accurate small-town data and one swap point.
+- Public ad banner images are signed server-side with the admin client inside the handler — why: anon cannot sign private-bucket objects.

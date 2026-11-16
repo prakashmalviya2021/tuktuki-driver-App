@@ -28,3 +28,7 @@
 - [x] Promo banner text + target + live sync; compress ad banner uploads
 - [ ] Admin email reset to prakashmalviya2021@gmail.com — needs admin account email set to it
 - [x] Driver photo shown to rider during ride — next
+- [x] Profile save: optional surname, missing-profile recovery
+- [x] Admin forgot-password email reset (/admin-reset)
+- [x] Admin in-app announcements (broadcasts)
+- [x] Home ads: server-signed private banner images
