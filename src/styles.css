@@ -231,6 +231,7 @@ button,a,input,select { -webkit-tap-highlight-color:transparent; }
 .form-actions {display:flex;justify-content:flex-end;gap:10px;}
 .form-actions button {min-height:45px;}
 .form-error {background:var(--error-surface);color:var(--destructive);border-radius:4px;padding:12px;font-size:13px;line-height:1.7;}
+.form-success {background:var(--secondary);color:var(--foreground);border-radius:4px;padding:12px;font-size:13px;line-height:1.7;}
 .completion {max-width:570px;margin:35px auto 90px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:20px;}
 .completion svg {color:var(--primary);}
 .completion h1 {font-size:38px;font-weight:700;}

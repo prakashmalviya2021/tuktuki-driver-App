@@ -6,28 +6,25 @@ export const updateMyProfile = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator(profileSaveSchema)
   .handler(async ({ data, context }) => {
-    const { data: own, error: readError } = await context.supabase.from('profiles').select('id').eq('id', context.userId).single();
-    if (readError || !own) return { saved: false, error: 'unavailable' } as const;
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const { data: authUser } = await supabaseAdmin.auth.admin.getUserById(context.userId);
-    const phoneLogin = isPhoneLogin(authUser?.user?.email);
-    const names = { first_name: data.first_name.trim(), last_name: data.last_name.trim(), emergency_phone: data.emergency_phone ? data.emergency_phone : null, updated_at: new Date().toISOString() };
+    const email = authUser?.user?.email;
+    const phoneLogin = isPhoneLogin(email);
+    const currentPhone = phoneLogin ? email!.split('@')[0] : null;
+    const { data: row } = await supabaseAdmin.from('profiles').select('phone').eq('id', context.userId).maybeSingle();
+    const names = { first_name: data.first_name.trim(), last_name: data.last_name.trim(), emergency_phone: data.emergency_phone || null, updated_at: new Date().toISOString() };
+    const fail = (msg: string, dup = false) => { console.error('profile save failed', msg); return { saved: false, error: dup ? 'duplicate_mobile' : 'unavailable' } as const; };
 
-    if (!phoneLogin) {
-      // Email-login accounts (admin): keep their login and phone, save the rest directly.
-      const { error } = await supabaseAdmin.from('profiles').update(names).eq('id', context.userId);
-      return error ? { saved: false, error: 'unavailable' } as const : { saved: true } as const;
+    // Mobile change for phone-login accounts: move the Auth login first so phone sign-in keeps working.
+    if (phoneLogin && data.phone && data.phone !== currentPhone) {
+      const { data: existing } = await supabaseAdmin.from('profiles').select('id').eq('phone', data.phone).neq('id', context.userId).maybeSingle();
+      if (existing) return fail('duplicate', true);
+      const edit = { ...data, last_name: names.last_name || '-', revision: crypto.randomUUID() };
+      const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, { email: `${data.phone}@tuktuki.local`, email_confirm: true, user_metadata: { ...authUser?.user?.user_metadata, profile_edit: edit } });
+      if (error) return fail(error.message, isDuplicateMobile(error));
     }
-    if (!data.phone) return { saved: false, error: 'unavailable' } as const;
-    const { data: existing, error: lookupError } = await supabaseAdmin.from('profiles').select('id').eq('phone', data.phone).neq('id', context.userId).maybeSingle();
-    if (lookupError) return { saved: false, error: 'unavailable' } as const;
-    if (existing) return { saved: false, error: 'duplicate_mobile' } as const;
-    const { error } = await supabaseAdmin.auth.admin.updateUserById(context.userId, {
-      email: `${data.phone}@tuktuki.local`, email_confirm: true,
-      user_metadata: { ...authUser?.user?.user_metadata, ...data, profile_edit: { ...data, revision: crypto.randomUUID() } },
-    });
-    if (error) return { saved: false, error: isDuplicateMobile(error) ? 'duplicate_mobile' : 'unavailable' } as const;
-    const { error: upError } = await supabaseAdmin.from('profiles').update({ ...names, phone: data.phone }).eq('id', context.userId);
-    if (upError) return { saved: false, error: isDuplicateMobile(upError) ? 'duplicate_mobile' : 'unavailable' } as const;
+    const phone = phoneLogin ? (data.phone || currentPhone!) : (row?.phone ?? 'admin');
+    const { error } = await supabaseAdmin.from('profiles').upsert({ id: context.userId, phone, ...names });
+    if (error) return fail(error.message, isDuplicateMobile(error));
     return { saved: true } as const;
   });
