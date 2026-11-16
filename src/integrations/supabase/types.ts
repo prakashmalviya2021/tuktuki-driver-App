@@ -97,6 +97,30 @@ export type Database = {
           },
         ]
       }
+      broadcasts: {
+        Row: {
+          audience: string
+          created_at: string
+          id: string
+          is_active: boolean
+          message: string
+        }
+        Insert: {
+          audience?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          message: string
+        }
+        Update: {
+          audience?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          message?: string
+        }
+        Relationships: []
+      }
       driver_documents: {
         Row: {
           created_at: string
