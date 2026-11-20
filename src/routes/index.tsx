@@ -107,7 +107,7 @@ function Index() {
           <div className="hero-actions">
             <Button size="lg" asChild>
               <Link to="/auth" search={{ role: 'rider' }}>
-                {t('I am a Rider', 'मैं राइडर हूँ')}
+                {t('I am a Sawari (Passenger)', 'मैं सवारी हूँ')}
                 <ArrowRight />
               </Link>
             </Button>
