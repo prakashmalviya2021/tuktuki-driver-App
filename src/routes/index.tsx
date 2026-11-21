@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Link } from '@tanstack/react-router';
 import { queryOptions, useSuspenseQuery } from '@tanstack/react-query';
-import { ArrowRight, ShieldCheck, MapPin, Heart, CarFront, Megaphone, MoveUpRight, Sparkles } from 'lucide-react';
+import { ArrowRight, ShieldCheck, MapPin, Heart, CarFront, MoveUpRight, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useLanguage } from '@/components/language';
 import { getSignupData } from '@/lib/onboarding.functions';
@@ -10,6 +10,7 @@ import vehicles from '@/assets/vehicles.png';
 import { useEffect, useState } from 'react';
 import { adsNear } from '@/lib/ad-geo';
 import { useAdVisibility } from '@/components/ad-visibility';
+import { supabase } from '@/integrations/supabase/client';
 
 const homeOptions = queryOptions({
   queryKey: ['signup-data'],
@@ -38,11 +39,50 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { t } = useLanguage();
-  const { role } = Route.useSearch();
+  const { role: urlRole } = Route.useSearch();
   const { data } = useSuspenseQuery(homeOptions);
   const { adsHidden, setAdsHidden } = useAdVisibility();
 
-  // 1. फोन में सेव GPS लोकेशन
+  // 1. सवारी / ड्राइवर रोल पहचान (URL -> LocalStorage -> Logged In Session)
+  const [activeRole, setActiveRole] = useState<'rider' | 'driver' | 'both'>('both');
+  const [isLoggedIn, setIsLoggedIn] = useState(false);
+
+  useEffect(() => {
+    // अगर URL में ?role=rider या ?role=driver है तो फोन में सेव करें
+    if (urlRole === 'rider' || urlRole === 'driver') {
+      try {
+        localStorage.setItem('tuktuki_app_role', urlRole);
+      } catch {}
+      setActiveRole(urlRole);
+      return;
+    }
+
+    // अगर URL में नहीं है तो पहले से सेव रोल देखें
+    try {
+      const saved = localStorage.getItem('tuktuki_app_role');
+      if (saved === 'rider' || saved === 'driver') {
+        setActiveRole(saved);
+        return;
+      }
+    } catch {}
+
+    // अगर यूज़र पहले से लॉग इन है तो उसका डेटाबेस रोल चेक करें
+    supabase.auth.getSession().then(({ data: sessData }) => {
+      if (sessData.session?.user) {
+        setIsLoggedIn(true);
+        supabase
+          .from('user_roles')
+          .select('role')
+          .eq('user_id', sessData.session.user.id)
+          .then(({ data: r }) => {
+            const hasDriver = r?.some((x) => x.role === 'driver');
+            setActiveRole(hasDriver ? 'driver' : 'rider');
+          });
+      }
+    });
+  }, [urlRole]);
+
+  // 2. फोन में सेव GPS लोकेशन
   const [pos, setPos] = useState<{ lat: number; lng: number } | null>(() => {
     try {
       const saved = localStorage.getItem("tuktuki_user_pos");
@@ -52,7 +92,7 @@ function Index() {
     }
   });
 
-  // 2. सटीक GPS लोकेशन प्राप्त करें
+  // 3. सटीक GPS लोकेशन प्राप्त करें
   useEffect(() => {
     setAdsHidden(false);
     if ("geolocation" in navigator) {
@@ -70,22 +110,21 @@ function Index() {
     }
   }, [setAdsHidden]);
 
-  // 3. एडमिन पैनल के टारगेट (Rider / Driver / Both) और GPS दूरी अनुसार विज्ञापन फ़िल्टर
-  const activeRole = role ?? 'both';
+  // 4. रोल अनुसार (सवारी को सवारी, ड्राइवर को ड्राइवर) और GPS दूरी अनुसार विज्ञापन फ़िल्टर
   const nearAds = adsHidden
     ? []
     : adsNear(
         data.ads.filter((a) => {
           if (activeRole === 'driver') return a.target_app === 'both' || a.target_app === 'driver';
           if (activeRole === 'rider') return a.target_app === 'both' || a.target_app === 'rider';
-          return true;
+          return true; // सामान्य वेब विज़िटर को दोनों
         }),
         pos
       );
 
   const [idx, setIdx] = useState(0);
 
-  // 4. नीचे की विज्ञापन पट्टी हर 12 सेकंड में बदलेगी
+  // 5. नीचे की पट्टी के विज्ञापन 12 सेकंड में बदलेंगे
   useEffect(() => {
     if (nearAds.length < 2) return;
     const id = setInterval(() => setIdx((i) => i + 1), 12000);
@@ -94,29 +133,16 @@ function Index() {
 
   const ad = nearAds.length ? nearAds[idx % nearAds.length] : undefined;
 
-  // 5 गाड़ियों के पीछे 5 अलग-अलग विज्ञापन खींचने का हेल्पर
+  // 5 गाड़ियों के पीछे 5 अलग-अलग विज्ञापन दिखाने का हेल्पर
   const getAdForVehicle = (adIndex: number) => {
     if (!nearAds.length) return null;
     return nearAds[adIndex % nearAds.length];
   };
 
-  // गाड़ी के पीछे खिंचने वाली विज्ञापन ट्रॉली (Towed Trailer Billboard)
+  // गाड़ी के पीछे खिंचने वाली बड़ी विज्ञापन ट्रॉली (Towed Trailer Billboard)
   const renderTowedAd = (adItem: ReturnType<typeof getAdForVehicle>, keyId: string) => {
     return (
       <div key={keyId} style={{ display: 'flex', alignItems: 'flex-end', height: '100%', flex: 'none', paddingBottom: '16px' }}>
-        {/* गाड़ी और ट्रॉली को जोड़ने वाली लोहे की रॉड / खींचने वाला हुक */}
-        <div 
-          style={{
-            width: '18px',
-            height: '4px',
-            background: 'linear-gradient(90deg, #555, #888)',
-            marginBottom: '28px',
-            borderRadius: '2px',
-            flex: 'none'
-          }} 
-        />
-        
-        {/* विज्ञापन बोर्ड / ट्रॉली */}
         {adItem?.banner_url && adItem.banner_url !== 'text' ? (
           <a 
             href={safeLink(adItem.destination_link)} 
@@ -130,19 +156,20 @@ function Index() {
               flex: 'none'
             }}
           >
+            {/* बड़ा इमेज विज्ञापन बोर्ड */}
             <div 
               style={{
-                height: '78px',
-                maxWidth: '220px',
-                minWidth: '110px',
+                height: '96px',
+                width: '210px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
                 borderRadius: '10px',
                 overflow: 'hidden',
-                boxShadow: '0 4px 10px rgba(0,0,0,0.18)',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.2)',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                padding: '4px'
               }}
             >
               <img 
@@ -152,9 +179,9 @@ function Index() {
               />
             </div>
             {/* ट्रॉली के पहिए */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '75%', marginTop: '-3px' }}>
-              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#222', border: '1.5px solid #888', display: 'inline-block' }} />
-              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#222', border: '1.5px solid #888', display: 'inline-block' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', width: '75%', marginTop: '-4px' }}>
+              <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#222', border: '2px solid #999', display: 'inline-block', boxShadow: '0 2px 4px rgba(0,0,0,0.3)' }} />
+              <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#222', border: '2px solid #999', display: 'inline-block', boxShadow: '0 2px 4px rgba(0,0,0,0.3)' }} />
             </div>
           </a>
         ) : (
@@ -166,35 +193,36 @@ function Index() {
               flex: 'none'
             }}
           >
+            {/* बड़ा टेक्स्ट विज्ञापन बोर्ड (मोबाइल पर साफ़ पढ़ने लायक) */}
             <div 
               style={{
-                height: '75px',
-                width: '180px',
+                height: '96px',
+                width: '220px',
                 background: 'var(--card, #fff)',
-                border: '2px solid var(--border, #ddd)',
+                border: '2.5px solid var(--primary, #16a34a)',
                 borderRadius: '10px',
-                padding: '6px 10px',
-                boxShadow: '0 3px 8px rgba(0,0,0,0.12)',
+                padding: '8px 12px',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'center',
                 overflow: 'hidden'
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginBottom: '2px' }}>
-                <Sparkles size={13} style={{ color: 'var(--primary, #16a34a)', flex: 'none' }} />
-                <strong style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary, #16a34a)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {adItem?.headline || t('Local Offer', 'स्थानीय ऑफ़र')}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '3px' }}>
+                <Sparkles size={14} style={{ color: 'var(--primary, #16a34a)', flex: 'none' }} />
+                <strong style={{ fontSize: '13px', fontWeight: 800, color: 'var(--primary, #16a34a)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {adItem?.headline || t('Special Offer', 'विशेष ऑफ़र')}
                 </strong>
               </div>
-              <span style={{ fontSize: '10px', color: 'var(--muted-foreground, #666)', lineHeight: 1.3, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
-                {adItem?.details || t('Promote your business with Tuktuki', 'टुकटुकी पर अपना विज्ञापन दिखाएँ')}
+              <span style={{ fontSize: '11px', color: 'var(--foreground, #222)', lineHeight: 1.35, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', fontWeight: 500 }}>
+                {adItem?.details || t('Promote your local shop with Tuktuki', 'टुकटुकी पर अपनी दुकान का प्रचार करें')}
               </span>
             </div>
             {/* ट्रॉली के पहिए */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', width: '75%', marginTop: '-3px' }}>
-              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#222', border: '1.5px solid #888', display: 'inline-block' }} />
-              <span style={{ width: '9px', height: '9px', borderRadius: '50%', background: '#222', border: '1.5px solid #888', display: 'inline-block' }} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', width: '75%', marginTop: '-4px' }}>
+              <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#222', border: '2px solid #999', display: 'inline-block', boxShadow: '0 2px 4px rgba(0,0,0,0.3)' }} />
+              <span style={{ width: '12px', height: '12px', borderRadius: '50%', background: '#222', border: '2px solid #999', display: 'inline-block', boxShadow: '0 2px 4px rgba(0,0,0,0.3)' }} />
             </div>
           </div>
         )}
@@ -202,38 +230,59 @@ function Index() {
     );
   };
 
-  // 1 कफ़िले में 5 गाड़ियाँ + 5 खींचे जाने वाले विज्ञापन
+  // गाड़ी और ट्रॉली को जोड़ने वाली मजबूत टॉइंग रॉड (हुक)
+  const renderTowingRod = () => (
+    <div 
+      style={{
+        width: '18px',
+        height: '4px',
+        background: 'linear-gradient(90deg, #888, #444)',
+        marginBottom: '26px',
+        borderRadius: '2px',
+        flex: 'none',
+        marginLeft: '2px',
+        marginRight: '2px'
+      }} 
+    />
+  );
+
+  // 1 कफ़िले में 5 गाड़ियाँ + 5 खींची जाने वाली ट्रॉली (क्रम: ट्रॉली -> रॉड -> गाड़ी)
   const renderConvoySet = (prefix: string) => (
     <>
-      {/* 1. बाइक (Bike) + विज्ञापन #1 */}
-      <svg viewBox="20 0 330 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginRight: '4px' }}>
-        <image href={vehicles} width="1920" height="257" x="0" y="0" />
-      </svg>
+      {/* 1. बाइक ट्रॉली + टॉइंग रॉड + बाइक */}
       {renderTowedAd(getAdForVehicle(0), `${prefix}-bike-ad`)}
-
-      {/* 2. ऑटो (Auto) + विज्ञापन #2 */}
-      <svg viewBox="370 0 310 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginLeft: '25px', marginRight: '4px' }}>
+      {renderTowingRod()}
+      <svg viewBox="20 0 330 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginRight: '35px' }}>
         <image href={vehicles} width="1920" height="257" x="0" y="0" />
       </svg>
+
+      {/* 2. ऑटो ट्रॉली + टॉइंग रॉड + ऑटो */}
       {renderTowedAd(getAdForVehicle(1), `${prefix}-auto-ad`)}
-
-      {/* 3. ई-रिक्शा (E-rickshaw) + विज्ञापन #3 */}
-      <svg viewBox="730 0 325 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginLeft: '25px', marginRight: '4px' }}>
+      {renderTowingRod()}
+      <svg viewBox="370 0 310 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginRight: '35px' }}>
         <image href={vehicles} width="1920" height="257" x="0" y="0" />
       </svg>
+
+      {/* 3. ई-रिक्शा ट्रॉली + टॉइंग रॉड + ई-रिक्शा */}
       {renderTowedAd(getAdForVehicle(2), `${prefix}-erick-ad`)}
-
-      {/* 4. टैक्सी (Taxi) + विज्ञापन #4 */}
-      <svg viewBox="1080 0 420 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginLeft: '25px', marginRight: '4px' }}>
+      {renderTowingRod()}
+      <svg viewBox="730 0 325 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginRight: '35px' }}>
         <image href={vehicles} width="1920" height="257" x="0" y="0" />
       </svg>
+
+      {/* 4. टैक्सी ट्रॉली + टॉइंग रॉड + टैक्सी */}
       {renderTowedAd(getAdForVehicle(3), `${prefix}-taxi-ad`)}
-
-      {/* 5. मालवाहक (Cargo Truck) + विज्ञापन #5 */}
-      <svg viewBox="1520 0 395 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginLeft: '25px', marginRight: '4px' }}>
+      {renderTowingRod()}
+      <svg viewBox="1080 0 420 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginRight: '35px' }}>
         <image href={vehicles} width="1920" height="257" x="0" y="0" />
       </svg>
+
+      {/* 5. मालवाहक ट्रक ट्रॉली + टॉइंग रॉड + ट्रक */}
       {renderTowedAd(getAdForVehicle(4), `${prefix}-truck-ad`)}
+      {renderTowingRod()}
+      <svg viewBox="1520 0 395 257" style={{ height: 'calc(100% - 15px)', width: 'auto', flex: 'none', marginRight: '35px' }}>
+        <image href={vehicles} width="1920" height="257" x="0" y="0" />
+      </svg>
     </>
   );
 
@@ -258,22 +307,22 @@ function Index() {
             रास्ते पे टकटकी लगा कर गाड़ी का इंतज़ार करने से अच्छा है टुकटुकी बुक कर लो!
           </p>
           <div className="hero-actions">
-            {/* सवारी बटन - ड्राइवर ऐप में छुपा रहेगा */}
-            {role !== 'driver' && (
+            {/* सवारी बटन - ड्राइवर ऐप में 100% छुपा रहेगा */}
+            {activeRole !== 'driver' && (
               <Button size="lg" asChild>
-                <Link to="/auth" search={{ role: 'rider' }}>
-                  {t('I am a Sawari (Passenger)', 'मैं सवारी हूँ')}
+                <Link to={isLoggedIn ? "/app" : "/auth"} search={isLoggedIn ? undefined : { role: 'rider' }}>
+                  {isLoggedIn ? t('Book Ride Now', 'सफ़र शुरू करें') : t('I am a Sawari (Passenger)', 'मैं सवारी हूँ')}
                   <ArrowRight />
                 </Link>
               </Button>
             )}
 
-            {/* ड्राइवर बटन - सवारी ऐप में छुपा रहेगा */}
-            {role !== 'rider' && (
+            {/* ड्राइवर बटन - सवारी ऐप में 100% छुपा रहेगा */}
+            {activeRole !== 'rider' && (
               <Button variant="outline" size="lg" asChild>
-                <Link to="/auth" search={{ role: 'driver' }}>
+                <Link to={isLoggedIn ? "/app" : "/auth"} search={isLoggedIn ? undefined : { role: 'driver' }}>
                   <CarFront />
-                  {t('I am a Driver', 'मैं ड्राइवर हूँ')}
+                  {isLoggedIn ? t('Driver Dashboard', 'ड्यूटी शुरू करें') : t('I am a Driver', 'मैं ड्राइवर हूँ')}
                 </Link>
               </Button>
             )}
@@ -299,7 +348,7 @@ function Index() {
         ))}
       </div>
 
-      {/* सड़क और गाड़ियाँ विज्ञापनों को खींचती हुईं */}
+      {/* सड़क और गाड़ियाँ विज्ञापनों को पीछे खींचती हुईं */}
       <section className="journey-section">
         <div className="section-heading">
           <div>
@@ -309,9 +358,10 @@ function Index() {
           <span className="journey-label">{t('Two wheels to four. We’re with you.', 'दो पहिए से चार तक। हम आपके साथ हैं।')}</span>
         </div>
 
-        <div className="moving-road" aria-label="Moving motorcycle, auto, e-rickshaw, taxi and cargo truck">
+        {/* 160px ऊँचाई ताकि मोबाइल में भी बैनर और गाड़ियाँ साफ़ व बड़े दिखें */}
+        <div className="moving-road" aria-label="Moving motorcycle, auto, e-rickshaw, taxi and cargo truck" style={{ height: '160px' }}>
           <div className="vehicle-convoy" style={{ width: '400%' }}>
-            {/* पहला सेट: 5 गाड़ियाँ और 5 विज्ञापन */}
+            {/* पहला सेट */}
             {renderConvoySet('set1')}
             
             {/* दूसरा सेट: लगातार बिना रुके एनीमेशन के लिए */}
@@ -326,8 +376,8 @@ function Index() {
         </div>
       </section>
 
-      {/* ड्राइवर बनने वाला बॉक्स - केवल ड्राइवर या वेबसाइट पर दिखेगा */}
-      {role !== 'rider' && (
+      {/* ड्राइवर प्रचार बॉक्स - सवारी ऐप में 100% छुपा रहेगा */}
+      {activeRole !== 'rider' && (
         <section className="join-band">
           <div>
             <span className="eyebrow">{t('FOR THE PEOPLE BEHIND THE WHEEL', 'गाड़ी चलाने वाले साथियों के लिए')}</span>
@@ -349,7 +399,7 @@ function Index() {
         <Link to="/admin-login" className="admin-link">Admin Panel / एडमिन लॉगिन</Link>
       </footer>
 
-      {/* नीचे स्क्रॉल होने वाली विज्ञापन पट्टी */}
+      {/* नीचे की विज्ञापन पट्टी */}
       <aside className="ad-banner">
         {ad ? (
           <a href={safeLink(ad.destination_link)} target="_blank" rel="noreferrer">
@@ -358,23 +408,14 @@ function Index() {
             )}
             {(ad.headline || ad.details) && (
               <span className="ad-text">
-                {ad.headline && <b>{ad.headline}</b>}
-                {ad.details && <span>{ad.details}</span>}
+                <span className="ad-tag">{t('LOCAL OFFER', 'स्थानीय ऑफ़र')}</span>
+                <strong>{ad.headline}</strong>
+                {ad.details && <span>— {ad.details}</span>}
               </span>
             )}
           </a>
         ) : (
-          <>
-            <span className="ad-tag">{t('COMMUNITY', 'समुदाय')}</span>
-            <Megaphone size={18} />
-            <span>{t('Local journeys. Local opportunities.', 'स्थानीय सफ़र। स्थानीय अवसर।')}</span>
-            {role !== 'rider' && (
-              <Link to="/signup/$role" params={{ role: 'driver' }}>
-                {t('Join Tuktuki', 'टुकटुकी से जुड़ें')}
-                <ArrowRight size={15} />
-              </Link>
-            )}
-          </>
+          <span>{t('Local journeys in Malwa with Tuktuki', 'टुकटुकी के साथ मालवा में अपना सफ़र')}</span>
         )}
       </aside>
     </main>
