@@ -569,6 +569,51 @@ export type Database = {
           },
         ]
       }
+      support_tickets: {
+        Row: {
+          admin_notes: string | null
+          category: string
+          created_at: string
+          description: string
+          id: string
+          phone: string
+          role: string
+          status: string
+          subject: string
+          updated_at: string
+          user_id: string | null
+          user_name: string | null
+        }
+        Insert: {
+          admin_notes?: string | null
+          category: string
+          created_at?: string
+          description: string
+          id?: string
+          phone: string
+          role?: string
+          status?: string
+          subject: string
+          updated_at?: string
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          admin_notes?: string | null
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          phone?: string
+          role?: string
+          status?: string
+          subject?: string
+          updated_at?: string
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Relationships: []
+      }
       trip_passes: {
         Row: {
           created_at: string
@@ -895,6 +940,7 @@ export type Database = {
         Returns: undefined
       }
       complete_cash_trip: { Args: { _trip_id: string }; Returns: undefined }
+      delete_my_account: { Args: never; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
