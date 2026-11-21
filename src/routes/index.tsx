@@ -159,7 +159,7 @@ function Index() {
             {/* बड़ा इमेज विज्ञापन बोर्ड */}
             <div 
               style={{
-                height: '140px',
+                height: '120px',
                 width: '200px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
@@ -196,7 +196,7 @@ function Index() {
             {/* बड़ा टेक्स्ट विज्ञापन बोर्ड (मोबाइल पर साफ़ पढ़ने लायक) */}
             <div 
               style={{
-                height: '140px',
+                height: '120px',
                 width: '200px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
