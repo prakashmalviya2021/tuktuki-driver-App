@@ -142,7 +142,7 @@ function Index() {
   // गाड़ी के पीछे खिंचने वाली बड़ी विज्ञापन ट्रॉली (Towed Trailer Billboard)
   const renderTowedAd = (adItem: ReturnType<typeof getAdForVehicle>, keyId: string) => {
     return (
-      <div key={keyId} style={{ display: 'flex', alignItems: 'flex-end', height: '100%', flex: 'none', paddingBottom: '22px' }}>
+      <div key={keyId} style={{ display: 'flex', alignItems: 'flex-end', height: '100%', flex: 'none', paddingBottom: '15px' }}>
         {adItem?.banner_url && adItem.banner_url !== 'text' ? (
           <a 
             href={safeLink(adItem.destination_link)} 
