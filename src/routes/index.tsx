@@ -142,7 +142,7 @@ function Index() {
   // गाड़ी के पीछे खिंचने वाली बड़ी विज्ञापन ट्रॉली (Towed Trailer Billboard)
   const renderTowedAd = (adItem: ReturnType<typeof getAdForVehicle>, keyId: string) => {
     return (
-      <div key={keyId} style={{ display: 'flex', alignItems: 'flex-end', height: '100%', flex: 'none', paddingBottom: '16px' }}>
+      <div key={keyId} style={{ display: 'flex', alignItems: 'flex-end', height: '100%', flex: 'none', paddingBottom: '18px' }}>
         {adItem?.banner_url && adItem.banner_url !== 'text' ? (
           <a 
             href={safeLink(adItem.destination_link)} 
@@ -159,8 +159,8 @@ function Index() {
             {/* बड़ा इमेज विज्ञापन बोर्ड */}
             <div 
               style={{
-                height: '96px',
-                width: '210px',
+                height: '110px',
+                width: '220px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
                 borderRadius: '10px',
@@ -196,12 +196,12 @@ function Index() {
             {/* बड़ा टेक्स्ट विज्ञापन बोर्ड (मोबाइल पर साफ़ पढ़ने लायक) */}
             <div 
               style={{
-                height: '96px',
+                height: '110px',
                 width: '220px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
                 borderRadius: '10px',
-                padding: '8px 12px',
+                padding: '8px 10px',
                 boxShadow: '0 4px 12px rgba(0,0,0,0.18)',
                 display: 'flex',
                 flexDirection: 'column',
@@ -235,7 +235,7 @@ function Index() {
     <div 
       style={{
         width: '18px',
-        height: '4px',
+        height: '5px',
         background: 'linear-gradient(90deg, #888, #444)',
         marginBottom: '26px',
         borderRadius: '2px',
