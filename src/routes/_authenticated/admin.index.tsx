@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, MapPin, Trash2, Upload, Search, UserCheck, ShieldAlert, AlertTriangle, UserMinus } from "lucide-react";
+import { Loader2, MapPin, Trash2, Upload, Search, UserCheck, ShieldAlert, AlertTriangle, UserMinus, Headphones, PhoneCall, CheckCircle2, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/components/language";
@@ -480,6 +480,248 @@ function AdsAdmin() {
             {adminDeleteMsg}
           </p>
         )}
+      </div>
+    </section>
+  );
+}
+/* ========================================================
+ * एडमिन: सहायता एवं शिकायत प्रबंधन (Support & Complaints)
+ * ======================================================== */
+export function AdminSupportTicketsCard() {
+  const { t } = useLanguage();
+  const [filter, setFilter] = useState<'all' | 'open' | 'in_progress' | 'resolved'>('all');
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [notesState, setNotesState] = useState<Record<string, string>>({});
+
+  const tickets = useQuery({
+    queryKey: ['admin-support-tickets'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    }
+  });
+
+  async function updateTicket(id: string, status: string, notes?: string) {
+    setUpdatingId(id);
+    try {
+      const updatePayload: { status: string; updated_at: string; admin_notes?: string } = {
+        status,
+        updated_at: new Date().toISOString(),
+      };
+      if (notes !== undefined) updatePayload.admin_notes = notes;
+
+      const { error } = await supabase
+        .from('support_tickets')
+        .update(updatePayload)
+        .eq('id', id);
+
+      if (error) throw error;
+      void tickets.refetch();
+    } catch (err) {
+      alert('अपडेट करने में समस्या आई: ' + (err instanceof Error ? err.message : 'Error'));
+    } finally {
+      setUpdatingId(null);
+    }
+  }
+
+  const categoryMap: Record<string, string> = {
+    payment: '💳 किराया / पेमेंट समस्या',
+    lost_item: '🎒 गाड़ी में सामान छूटा',
+    dispute: '🚗 सवारी / ड्राइवर विवाद',
+    app_issue: '📱 ऐप में समस्या',
+    other: '❓ अन्य पूछताछ',
+  };
+
+  const filteredTickets = (tickets.data ?? []).filter(tk => {
+    if (filter === 'all') return true;
+    return tk.status === filter;
+  });
+
+  return (
+    <section className="admin-card" style={{ marginTop: '2rem', border: '1px solid #bfdbfe', background: '#f8fafc' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <Headphones size={24} style={{ color: '#2563eb' }} />
+          <div>
+            <h2 style={{ margin: 0, fontSize: '1.2rem', color: '#1e3a8a' }}>
+              {t('Support & Complaints Management', 'सहायता एवं शिकायत प्रबंधन')}
+            </h2>
+            <p className="muted small" style={{ margin: '0.15rem 0 0' }}>
+              {t('Review customer and driver complaints, call them, and mark resolved.', 'सवारियों व ड्राइवरों की शिकायतें देखें, सीधे कॉल करें और हल करें।')}
+            </p>
+          </div>
+        </div>
+
+        {/* फ़िल्टर टैब्स */}
+        <div style={{ display: 'flex', gap: '0.35rem' }}>
+          {(['all', 'open', 'in_progress', 'resolved'] as const).map(f => (
+            <Button
+              key={f}
+              size="sm"
+              variant={filter === f ? 'default' : 'outline'}
+              onClick={() => setFilter(f)}
+            >
+              {f === 'all' && `सभी (${tickets.data?.length ?? 0})`}
+              {f === 'open' && `🟡 लंबित (${tickets.data?.filter(x => x.status === 'open').length ?? 0})`}
+              {f === 'in_progress' && `🔵 प्रक्रिया में (${tickets.data?.filter(x => x.status === 'in_progress').length ?? 0})`}
+              {f === 'resolved' && `🟢 हल हुए (${tickets.data?.filter(x => x.status === 'resolved').length ?? 0})`}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      {tickets.isLoading && <p className="small muted">शिकायतें लोड हो रही हैं…</p>}
+      {tickets.isError && <p className="form-error">शिकायतें लोड करने में समस्या आई।</p>}
+
+      {filteredTickets.length === 0 && !tickets.isLoading && (
+        <p className="muted" style={{ padding: '1.5rem', textAlign: 'center', background: '#fff', borderRadius: '8px' }}>
+          इस फ़िल्टर में कोई शिकायत नहीं है।
+        </p>
+      )}
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        {filteredTickets.map(tk => {
+          const isBusy = updatingId === tk.id;
+          const currentNotes = notesState[tk.id] !== undefined ? notesState[tk.id] : (tk.admin_notes ?? '');
+
+          return (
+            <div
+              key={tk.id}
+              style={{
+                background: '#fff',
+                borderRadius: '8px',
+                padding: '1rem 1.25rem',
+                border: `1px solid ${tk.status === 'resolved' ? '#bbf7d0' : tk.status === 'in_progress' ? '#bfdbfe' : '#fde047'}`,
+                boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div>
+                  <span style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    background: '#f1f5f9',
+                    color: '#334155',
+                    marginRight: '0.5rem'
+                  }}>
+                    {categoryMap[tk.category] || tk.category}
+                  </span>
+                  <span style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: '6px',
+                    background: tk.role === 'driver' ? '#ffedd5' : '#e0e7ff',
+                    color: tk.role === 'driver' ? '#9a3412' : '#3730a3',
+                  }}>
+                    {tk.role === 'driver' ? '🛺 ड्राइवर' : '🚶 सवारी'}
+                  </span>
+                  <h3 style={{ margin: '0.4rem 0 0.2rem', fontSize: '1.05rem', color: '#0f172a' }}>
+                    {tk.subject}
+                  </h3>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <a
+                    href={`tel:${tk.phone}`}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      background: '#16a34a',
+                      color: '#fff',
+                      padding: '4px 10px',
+                      borderRadius: '6px',
+                      fontSize: '0.8rem',
+                      fontWeight: 600,
+                      textDecoration: 'none'
+                    }}
+                  >
+                    <PhoneCall size={14} />
+                    कॉल करें ({tk.phone})
+                  </a>
+                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+                    {new Date(tk.created_at).toLocaleString('hi-IN')}
+                  </span>
+                </div>
+              </div>
+
+              {/* यूज़र का विवरण व समस्या */}
+              <div style={{ margin: '0.6rem 0', background: '#f8fafc', padding: '0.75rem', borderRadius: '6px' }}>
+                <div style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '0.35rem' }}>
+                  <strong>नाम:</strong> {tk.user_name || 'अज्ञात'} | <strong>मोबाइल:</strong> {tk.phone}
+                </div>
+                <p style={{ margin: 0, fontSize: '0.9rem', color: '#1e293b', whiteSpace: 'pre-wrap' }}>
+                  {tk.description}
+                </p>
+              </div>
+
+              {/* एडमिन समाधान इनपुट व ऐक्शन बटन */}
+              <div style={{ marginTop: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    placeholder="एडमिन समाधान नोट लिखें (उदा. पैसे वापस कर दिए गए या सामान ड्राइवर से दिलवा दिया)..."
+                    value={currentNotes}
+                    onChange={e => setNotesState({ ...notesState, [tk.id]: e.target.value })}
+                    style={{
+                      flex: 1,
+                      minWidth: '240px',
+                      padding: '0.4rem 0.75rem',
+                      borderRadius: '6px',
+                      border: '1px solid #cbd5e1',
+                      fontSize: '0.85rem'
+                    }}
+                  />
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={isBusy}
+                    onClick={() => updateTicket(tk.id, tk.status, currentNotes)}
+                  >
+                    नोट सेव करें
+                  </Button>
+                </div>
+
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748b' }}>स्थिति बदलें:</span>
+                  <Button
+                    size="sm"
+                    variant={tk.status === 'open' ? 'secondary' : 'ghost'}
+                    disabled={isBusy}
+                    onClick={() => updateTicket(tk.id, 'open', currentNotes)}
+                  >
+                    🟡 लंबित (Open)
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={tk.status === 'in_progress' ? 'secondary' : 'ghost'}
+                    disabled={isBusy}
+                    onClick={() => updateTicket(tk.id, 'in_progress', currentNotes)}
+                  >
+                    🔵 प्रक्रिया में
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={tk.status === 'resolved' ? 'default' : 'outline'}
+                    disabled={isBusy}
+                    style={tk.status === 'resolved' ? { background: '#16a34a', color: '#fff' } : { borderColor: '#16a34a', color: '#16a34a' }}
+                    onClick={() => updateTicket(tk.id, 'resolved', currentNotes)}
+                  >
+                    <CheckCircle2 size={14} style={{ marginRight: '4px' }} />
+                    🟢 हल हुआ (Mark Resolved)
+                  </Button>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
     </section>
   );
