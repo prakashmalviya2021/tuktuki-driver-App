@@ -127,7 +127,7 @@ function Index() {
   // 5. नीचे की पट्टी के विज्ञापन 12 सेकंड में बदलेंगे
   useEffect(() => {
     if (nearAds.length < 2) return;
-    const id = setInterval(() => setIdx((i) => i + 1), 12000);
+    const id = setInterval(() => setIdx((i) => i + 1), 18000);
     return () => clearInterval(id);
   }, [nearAds.length]);
 
@@ -160,7 +160,7 @@ function Index() {
             <div 
               style={{
                 height: '140px',
-                width: '200px',
+                width: '220px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
                 borderRadius: '10px',
@@ -197,7 +197,7 @@ function Index() {
             <div 
               style={{
                 height: '140px',
-                width: '200px',
+                width: '220px',
                 background: 'var(--card, #fff)',
                 border: '2.5px solid var(--primary, #16a34a)',
                 borderRadius: '10px',
