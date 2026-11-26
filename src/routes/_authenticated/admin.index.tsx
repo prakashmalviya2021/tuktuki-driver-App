@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, MapPin, Trash2, Upload } from "lucide-react";
+import { Loader2, MapPin, Trash2, Upload, Search, UserCheck, ShieldAlert, AlertTriangle, UserMinus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/components/language";
@@ -29,6 +29,15 @@ export const Route = createFileRoute("/_authenticated/admin/")({
   }),
   component: AdsAdmin,
 });
+
+interface FoundUser {
+  id: string;
+  name: string;
+  phone: string;
+  isAdmin: boolean;
+  isDriver: boolean;
+  roles: string[];
+}
 
 function AdsAdmin() {
   const { t } = useLanguage();
@@ -67,9 +76,94 @@ function AdsAdmin() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
+  // यूज़र खोज और रोल प्रबंधन स्टेट्स
   const [adminDeletePhone, setAdminDeletePhone] = useState("");
+  const [searchingUser, setSearchingUser] = useState(false);
+  const [foundUser, setFoundUser] = useState<FoundUser | null>(null);
   const [adminDeleteBusy, setAdminDeleteBusy] = useState(false);
   const [adminDeleteMsg, setAdminDeleteMsg] = useState("");
+  const [confirmAction, setConfirmAction] = useState<"remove_driver" | "delete_entire" | null>(null);
+
+  async function searchUserByPhone() {
+    const clean = adminDeletePhone.replace(/\D/g, "");
+    if (clean.length < 10) {
+      setAdminDeleteMsg(t("Enter 10-digit mobile number.", "कृपया 10 अंकों का मोबाइल नंबर डालें।"));
+      setFoundUser(null);
+      return;
+    }
+
+    setSearchingUser(true);
+    setAdminDeleteMsg("");
+    setFoundUser(null);
+    setConfirmAction(null);
+
+    try {
+      // 1. प्रोफ़ाइल से यूज़र खोजना
+      const { data: profile, error: pErr } = await supabase
+        .from("profiles")
+        .select("id, first_name, last_name, phone")
+        .or(`phone.eq.${clean},phone.eq.+91${clean}`)
+        .maybeSingle();
+
+      if (pErr) throw pErr;
+
+      if (!profile) {
+        setAdminDeleteMsg(t("No user found with this mobile number.", "इस मोबाइल नंबर से कोई खाता नहीं मिला।"));
+        return;
+      }
+
+      // 2. रोल्स जाँचना
+      const { data: rolesData } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", profile.id);
+
+      const roles = (rolesData || []).map((r) => r.role);
+      const isAdmin = roles.includes("admin");
+      const isDriver = roles.includes("driver");
+
+      setFoundUser({
+        id: profile.id,
+        name: `${profile.first_name || ""} ${profile.last_name || ""}`.trim() || "User",
+        phone: profile.phone || clean,
+        isAdmin,
+        isDriver,
+        roles,
+      });
+    } catch (err: any) {
+      setAdminDeleteMsg(err?.message || "खोजने में समस्या आई।");
+    } finally {
+      setSearchingUser(false);
+    }
+  }
+
+  async function executeAction(action: "remove_driver" | "delete_entire") {
+    if (!foundUser) return;
+    if (foundUser.isAdmin) {
+      setAdminDeleteMsg("सुरक्षा कारण: एडमिन अकाउंट कभी संशोधित या डिलीट नहीं किया जा सकता।");
+      return;
+    }
+
+    setAdminDeleteBusy(true);
+    setAdminDeleteMsg("");
+
+    try {
+      const { data, error } = await (supabase.rpc as any)("admin_manage_user_account", {
+        p_mobile: foundUser.phone,
+        p_action: action,
+      });
+      if (error) throw error;
+
+      setAdminDeleteMsg(`सफलता: ${(data as any)?.message || "कार्रवाई सफल रही।"}`);
+      setFoundUser(null);
+      setAdminDeletePhone("");
+      setConfirmAction(null);
+    } catch (err: any) {
+      setAdminDeleteMsg("त्रुटि: " + (err?.message || "कार्रवाई पूरी नहीं हो सकी।"));
+    } finally {
+      setAdminDeleteBusy(false);
+    }
+  }
 
   async function upload() {
     if (!files?.length && !f.headline.trim()) return;
@@ -245,63 +339,142 @@ function AdsAdmin() {
         ))}
       </div>
 
-      {/* एडमिन: मोबाइल नंबर द्वारा अकाउंट डिलीट करने का टूल */}
-      <div className="panel" style={{ marginTop: "2rem", border: "1px solid hsl(var(--destructive) / 0.4)" }}>
-        <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "hsl(var(--destructive))" }}>
-          <Trash2 size={20} />
-          {t("Delete User Account (By Mobile)", "यूज़र अकाउंट डिलीट करें (मोबाइल नंबर द्वारा)")}
+      {/* एडमिन: मोबाइल नंबर द्वारा यूज़र खोजें और रोल / पूरा अकाउंट मैनेज करें */}
+      <div className="panel" style={{ marginTop: "2.5rem", border: "2px solid hsl(var(--destructive) / 0.35)", borderRadius: "10px", padding: "1.25rem" }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "hsl(var(--destructive))", margin: "0 0 0.5rem 0" }}>
+          <Trash2 size={22} />
+          {t("User Account & Role Management", "यूज़र खाता व रोल प्रबंधन (मोबाइल नंबर द्वारा)")}
         </h2>
-        <p className="muted small">
+        <p className="muted small" style={{ marginBottom: "1rem" }}>
           {t(
-            "Enter any 10-digit mobile number to permanently delete that user, their documents and entire account.",
-            "किसी भी यूज़र का 10 अंकों का मोबाइल नंबर डालें। उसका अकाउंट, दस्तावेज़ और डेटा हमेशा के लिए हट जाएगा।",
+            "Enter 10-digit mobile number. You can either remove only the Driver role (keeping Rider account intact) or delete the entire account.",
+            "मोबाइल नंबर डालें। आप चाहें तो केवल ड्राइवर पद हटा सकते हैं (सवारी चालू रहेगी) या पूरा खाता हमेशा के लिए हटा सकते हैं।"
           )}
         </p>
 
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (!adminDeletePhone || adminDeletePhone.length < 10) {
-              setAdminDeleteMsg("कृपया 10 अंकों का मोबाइल नंबर डालें।");
-              return;
-            }
-            if (!window.confirm(`क्या आप वाकई मोबाइल ${adminDeletePhone} का अकाउंट हमेशा के लिए डिलीट करना चाहते हैं?`)) return;
-            setAdminDeleteBusy(true);
-            setAdminDeleteMsg("");
-            try {
-              const { data, error } = await (supabase.rpc as any)("admin_delete_account_by_mobile", {
-                p_mobile: adminDeletePhone,
-              });
-              if (error) throw error;
-              setAdminDeleteMsg(`सफलतापूर्वक डिलीट हुआ: ${(data as any)?.user_name || ""} (${adminDeletePhone})`);
-              setAdminDeletePhone("");
-            } catch (err: any) {
-              setAdminDeleteMsg("त्रुटि: " + (err?.message || "अकाउंट डिलीट नहीं हो सका।"));
-            } finally {
-              setAdminDeleteBusy(false);
-            }
-          }}
-          style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}
-        >
+        {/* 1. मोबाइल नंबर इनपुट और खोज */}
+        <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", alignItems: "center" }}>
           <input
             type="tel"
-            placeholder="10 अंकों का मोबाइल नंबर"
+            placeholder="10 अंकों का मोबाइल नंबर (उदा. 9589293530)"
             maxLength={10}
             value={adminDeletePhone}
-            onChange={(e) => setAdminDeletePhone(e.target.value.replace(/\D/g, ""))}
-            style={{ padding: "0.5rem 0.75rem", borderRadius: "6px", border: "1px solid #ccc", minWidth: "220px" }}
+            onChange={(e) => {
+              setAdminDeletePhone(e.target.value.replace(/\D/g, ""));
+              setFoundUser(null);
+              setConfirmAction(null);
+              setAdminDeleteMsg("");
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void searchUserByPhone();
+              }
+            }}
+            style={{ padding: "0.6rem 0.85rem", borderRadius: "6px", border: "1px solid #ccc", minWidth: "260px", fontSize: "0.95rem" }}
           />
-          <Button variant="destructive" type="submit" disabled={adminDeleteBusy}>
-            {adminDeleteBusy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
-            अकाउंट हमेशा के लिए हटाएं
+          <Button type="button" onClick={() => void searchUserByPhone()} disabled={searchingUser || adminDeletePhone.length < 10}>
+            {searchingUser ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
+            यूज़र खोजें (Verify User)
           </Button>
-        </form>
+        </div>
+
+        {/* 2. यूज़र सत्यापन कार्ड */}
+        {foundUser && (
+          <div style={{ marginTop: "1.25rem", padding: "1.2rem", borderRadius: "8px", background: foundUser.isAdmin ? "#ffeeee" : "hsl(var(--accent) / 0.12)", border: "1px solid hsl(var(--border))" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.6rem" }}>
+              {foundUser.isAdmin ? <ShieldAlert size={22} color="red" /> : <UserCheck size={22} color="green" />}
+              <strong style={{ fontSize: "1.1rem" }}>खाता सत्यापन (User Details):</strong>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "auto 1fr", gap: "0.4rem 1.2rem", fontSize: "0.95rem", margin: "0.6rem 0" }}>
+              <span className="muted">यूज़र का नाम:</span>
+              <strong style={{ fontSize: "1.05rem" }}>{foundUser.name}</strong>
+              <span className="muted">मोबाइल नंबर:</span>
+              <span>{foundUser.phone}</span>
+              <span className="muted">वर्तमान भूमिकाएँ:</span>
+              <span style={{ fontWeight: 600 }}>{foundUser.roles.join(", ") || "rider"}</span>
+            </div>
+
+            {/* यदि एडमिन है तो ब्लॉक */}
+            {foundUser.isAdmin ? (
+              <div style={{ marginTop: "0.85rem", padding: "0.6rem 0.85rem", background: "red", color: "white", borderRadius: "6px", fontWeight: 600 }}>
+                सुरक्षा लॉक: यह एडमिन खाता है! इसे यहाँ से कभी डिलीट या संशोधित नहीं किया जा सकता।
+              </div>
+            ) : (
+              /* यदि सामान्य यूज़र है तो 2 अलग विकल्प */
+              <div style={{ marginTop: "1.25rem", paddingTop: "1rem", borderTop: "1px dashed #ccc" }}>
+                {!confirmAction ? (
+                  <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                    {/* विकल्प A: सिर्फ ड्राइवर पद हटाना (यदि यूज़र ड्राइवर है) */}
+                    {foundUser.isDriver && (
+                      <Button
+                        variant="secondary"
+                        type="button"
+                        onClick={() => setConfirmAction("remove_driver")}
+                        style={{ background: "#e07a00", color: "#fff" }}
+                      >
+                        <UserMinus size={16} />
+                        सिर्फ ड्राइवर पद हटाएं (सवारी रखें)
+                      </Button>
+                    )}
+
+                    {/* विकल्प B: पूरा खाता हटाना */}
+                    <Button
+                      variant="destructive"
+                      type="button"
+                      onClick={() => setConfirmAction("delete_entire")}
+                    >
+                      <Trash2 size={16} />
+                      पूरा अकाउंट हमेशा के लिए हटाएं
+                    </Button>
+                  </div>
+                ) : (
+                  /* दोहरी पुष्टि (Confirmation Box) */
+                  <div style={{ background: "#fff2f2", padding: "1rem", borderRadius: "8px", border: "1px solid red" }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "red", fontWeight: 600, marginBottom: "0.75rem" }}>
+                      <AlertTriangle size={20} />
+                      {confirmAction === "remove_driver"
+                        ? `क्या आप वाकई ${foundUser.name} का 'ड्राइवर' पद हटाना चाहते हैं? (सवारी खाता चलता रहेगा)`
+                        : `क्या आप वाकई ${foundUser.name} का 'पूरा अकाउंट' हमेशा के लिए हटाना चाहते हैं? यह वापस नहीं आएगा!`}
+                    </div>
+                    <div style={{ display: "flex", gap: "0.5rem" }}>
+                      <Button
+                        variant="destructive"
+                        type="button"
+                        disabled={adminDeleteBusy}
+                        onClick={() => void executeAction(confirmAction)}
+                      >
+                        {adminDeleteBusy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+                        हाँ, पुष्टि करें
+                      </Button>
+                      <Button
+                        variant="outline"
+                        type="button"
+                        disabled={adminDeleteBusy}
+                        onClick={() => setConfirmAction(null)}
+                      >
+                        रद्द करें (Cancel)
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* परिणाम संदेश */}
         {adminDeleteMsg && (
           <p
             style={{
-              marginTop: "0.5rem",
+              marginTop: "1rem",
+              padding: "0.75rem 1rem",
+              borderRadius: "6px",
               fontWeight: 600,
-              color: adminDeleteMsg.startsWith("सफलतापूर्वक") ? "green" : "red",
+              background: adminDeleteMsg.startsWith("सफलता") ? "#e6f9e6" : "#fde8e8",
+              color: adminDeleteMsg.startsWith("सफलता") ? "#0f6f0f" : "#c51a1a",
+              border: `1px solid ${adminDeleteMsg.startsWith("सफलता") ? "#99e599" : "#fca5a5"}`
             }}
           >
             {adminDeleteMsg}
