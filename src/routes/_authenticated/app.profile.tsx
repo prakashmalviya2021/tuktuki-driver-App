@@ -2,9 +2,13 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState, type FormEvent } from 'react';
-import { Pencil, Save, X, LogOut, Trash2, AlertTriangle, Loader2 } from 'lucide-react';
+import { 
+  Pencil, Save, X, LogOut, Trash2, AlertTriangle, Loader2, 
+  HelpCircle, MessageSquarePlus, Clock, CheckCircle2, PhoneCall 
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { useAppMode } from '@/lib/mode';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
@@ -17,7 +21,7 @@ import { DocReupload } from '@/components/doc-reupload';
 export const Route = createFileRoute('/_authenticated/app/profile')({
   head: () => ({ meta: [
     { title: 'My Profile | Tuktuki' },
-    { name: 'description', content: 'Manage your Tuktuki name, mobile number and emergency contact.' },
+    { name: 'description', content: 'Manage your Tuktuki name, mobile number, support and vehicle details.' },
     { property: 'og:title', content: 'My Profile | Tuktuki' },
     { property: 'og:description', content: 'Manage your Tuktuki profile and vehicle details.' },
     { property: 'og:type', content: 'website' },
@@ -25,6 +29,14 @@ export const Route = createFileRoute('/_authenticated/app/profile')({
   ] }),
   component: ProfilePage,
 });
+
+const TICKET_CATEGORIES = [
+  { value: 'payment', hi: '💳 किराया / ऑनलाइन पेमेंट समस्या', en: 'Payment / Fare Issue' },
+  { value: 'lost_item', hi: '🎒 गाड़ी में सामान छूट गया (खोया सामान)', en: 'Lost Item in Vehicle' },
+  { value: 'dispute', hi: '🚗 सवारी / ड्राइवर संबंधी विवाद', en: 'Driver / Trip Dispute' },
+  { value: 'app_issue', hi: '📱 ऐप में तकनीकी समस्या या बग', en: 'App Technical Issue' },
+  { value: 'other', hi: '❓ अन्य पूछताछ या सहायता', en: 'Other Help / Inquiry' },
+];
 
 function ProfilePage() {
   const { t } = useLanguage();
@@ -42,6 +54,14 @@ function ProfilePage() {
   const [deleteError, setDeleteError] = useState('');
   const [values, setValues] = useState<ProfileEdit>({ first_name: '', last_name: '', phone: '', emergency_phone: '' });
 
+  // सहायता और शिकायत स्टेट
+  const [showSupport, setShowSupport] = useState(false);
+  const [ticketCategory, setTicketCategory] = useState('payment');
+  const [ticketSubject, setTicketSubject] = useState('');
+  const [ticketDesc, setTicketDesc] = useState('');
+  const [ticketSubmitting, setTicketSubmitting] = useState(false);
+  const [ticketMsg, setTicketMsg] = useState('');
+
   const q = useQuery({ queryKey: ['my-profile'], queryFn: async () => {
     const { data: u } = await supabase.auth.getUser();
     if (!u.user) throw new Error('Sign in to view your profile.');
@@ -52,8 +72,23 @@ function ProfilePage() {
     ]);
     if (p.error || d.error) throw new Error('Unable to load profile.');
     const email = u.user.email ?? '';
-    return { driver: Boolean(d.data), p: p.data, d: d.data, phoneLogin: isPhoneLogin(u.user.email), email: email.endsWith('@tuktuki.local') ? '—' : email };
+    return { id, driver: Boolean(d.data), p: p.data, d: d.data, phoneLogin: isPhoneLogin(u.user.email), email: email.endsWith('@tuktuki.local') ? '—' : email };
   } });
+
+  // यूज़र की पिछली शिकायतें लोड करना
+  const myTickets = useQuery({
+    queryKey: ['my-support-tickets', q.data?.id],
+    enabled: !!q.data?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('support_tickets')
+        .select('*')
+        .eq('user_id', q.data!.id)
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    }
+  });
 
   const x = q.data;
   const { mode, setMode } = useAppMode(x?.driver);
@@ -129,6 +164,40 @@ function ProfilePage() {
     }
   }
 
+  // नई शिकायत सबमिट करना
+  async function handleTicketSubmit(e: FormEvent) {
+    e.preventDefault();
+    if (!x?.p) return;
+    if (!ticketSubject.trim() || !ticketDesc.trim()) {
+      setTicketMsg(t('Please enter both subject and details.', 'कृपया विषय और समस्या का विवरण दोनों भरें।'));
+      return;
+    }
+    setTicketSubmitting(true);
+    setTicketMsg('');
+    try {
+      const { error: insertErr } = await supabase.from('support_tickets').insert({
+        user_id: x.id,
+        user_name: `${x.p.first_name} ${x.p.last_name}`.trim(),
+        phone: x.p.phone,
+        role: mode,
+        category: ticketCategory,
+        subject: ticketSubject.trim(),
+        description: ticketDesc.trim(),
+        status: 'open'
+      });
+      if (insertErr) throw insertErr;
+      setTicketMsg(t('Your complaint/query has been registered! We will review it shortly.', 'आपकी शिकायत सफलतापूर्वक दर्ज हो गई है! जल्द ही समाधान किया जाएगा।'));
+      setTicketSubject('');
+      setTicketDesc('');
+      void myTickets.refetch();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error';
+      setTicketMsg(t('Failed to submit: ', 'दर्ज करने में समस्या आई: ') + msg);
+    } finally {
+      setTicketSubmitting(false);
+    }
+  }
+
   return <section className="app-page">
     <h1>{t('My Profile', 'मेरी प्रोफ़ाइल')}</h1>
     {x?.p && <ProfileAvatar userId={x.p.id} path={x.p.photo_path} name={`${x.p.first_name} ${x.p.last_name}`} onSaved={() => void qc.invalidateQueries({ queryKey: ['my-profile'] })} />}
@@ -169,6 +238,171 @@ function ProfilePage() {
     {x?.p && x.driver && <DriverUpiCard userId={x.p.id} name={`${x.p.first_name} ${x.p.last_name}`} />}
     {x?.p && x.driver && <DocReupload userId={x.p.id} />}
     {x?.p && <ChangePassword phone={x.p.phone} />}
+
+    {/* ======================================================== */}
+    {/* सहायता एवं शिकायत (Help & Support) सेक्शन               */}
+    {/* ======================================================== */}
+    <div className="panel" style={{ marginTop: '1.5rem', border: '1px solid #bfdbfe', background: '#eff6ff' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <HelpCircle size={22} style={{ color: '#2563eb' }} />
+          <div>
+            <strong style={{ fontSize: '1.05rem', color: '#1e3a8a' }}>
+              {t('Help & Complaints', 'सहायता एवं शिकायत')}
+            </strong>
+            <p className="muted small" style={{ margin: '0.15rem 0 0' }}>
+              {t('Payment issues, lost items, or app support.', 'पेमेंट समस्या, खोया सामान या कोई भी शिकायत दर्ज करें।')}
+            </p>
+          </div>
+        </div>
+        <Button 
+          variant={showSupport ? 'outline' : 'default'}
+          size="sm"
+          onClick={() => { setShowSupport(s => !s); setTicketMsg(''); }}
+        >
+          {showSupport ? t('Close', 'बंद करें') : t('Open', 'खोलें')}
+        </Button>
+      </div>
+
+      {showSupport && (
+        <div style={{ marginTop: '1.25rem', paddingTop: '1.25rem', borderTop: '1px solid #dbeafe' }}>
+          {/* नई शिकायत का फॉर्म */}
+          <form onSubmit={handleTicketSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <h3 style={{ margin: 0, fontSize: '0.95rem', color: '#1e40af' }}>
+              <MessageSquarePlus size={16} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '4px' }} />
+              {t('Submit New Complaint / Help Request', 'नई शिकायत या मदद दर्ज करें')}
+            </h3>
+
+            <div>
+              <label className="small muted" style={{ display: 'block', marginBottom: '4px' }}>
+                {t('Select Problem Category', 'समस्या की श्रेणी चुनें')}
+              </label>
+              <select
+                className="input"
+                style={{ width: '100%', padding: '0.5rem', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#fff' }}
+                value={ticketCategory}
+                onChange={e => setTicketCategory(e.target.value)}
+              >
+                {TICKET_CATEGORIES.map(c => (
+                  <option key={c.value} value={c.value}>{c.hi}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="small muted" style={{ display: 'block', marginBottom: '4px' }}>
+                {t('Subject / Short Summary', 'विषय (छोटा शीर्षक)')}
+              </label>
+              <Input
+                placeholder={t('e.g. Fare deducted but ride cancelled', 'उदा. पैसे कट गए पर ट्रिप शुरू नहीं हुई')}
+                value={ticketSubject}
+                onChange={e => setTicketSubject(e.target.value)}
+                required
+              />
+            </div>
+
+            <div>
+              <label className="small muted" style={{ display: 'block', marginBottom: '4px' }}>
+                {t('Description (Details)', 'समस्या का पूरा विवरण लिखें')}
+              </label>
+              <Textarea
+                rows={3}
+                placeholder={t('Write your problem in detail (trip time, vehicle number, amount, etc.)', 'तारीख, समय, गाड़ी नंबर या जो भी बात हो विस्तार से लिखें...')}
+                value={ticketDesc}
+                onChange={e => setTicketDesc(e.target.value)}
+                required
+              />
+            </div>
+
+            {ticketMsg && (
+              <p style={{
+                margin: '0.25rem 0',
+                padding: '0.5rem 0.75rem',
+                borderRadius: '6px',
+                fontSize: '0.85rem',
+                background: ticketMsg.includes('सफलतापूर्वक') ? '#dcfce7' : '#fee2e2',
+                color: ticketMsg.includes('सफलतापूर्वक') ? '#166534' : '#991b1b',
+              }}>
+                {ticketMsg}
+              </p>
+            )}
+
+            <Button type="submit" disabled={ticketSubmitting} style={{ alignSelf: 'flex-start' }}>
+              {ticketSubmitting ? <Loader2 size={16} className="animate-spin" /> : <MessageSquarePlus size={16} />}
+              {t('Submit Complaint', 'शिकायत दर्ज करें')}
+            </Button>
+          </form>
+
+          {/* मेरी पिछली शिकायतें */}
+          <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #dbeafe' }}>
+            <h3 style={{ margin: '0 0 0.75rem', fontSize: '0.95rem', color: '#1e40af' }}>
+              <Clock size={16} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '4px' }} />
+              {t('My Past Complaints & Status', 'मेरी दर्ज शिकायतें व स्टेटस')}
+            </h3>
+
+            {myTickets.isLoading && <p className="small muted">{t('Loading tickets…', 'शिकायतें लोड हो रही हैं…')}</p>}
+            
+            {myTickets.data && myTickets.data.length === 0 && (
+              <p className="small muted">{t('No complaints submitted yet.', 'आपने अभी तक कोई शिकायत दर्ज नहीं की है।')}</p>
+            )}
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              {myTickets.data?.map(tk => {
+                const isResolved = tk.status === 'resolved';
+                const isProgress = tk.status === 'in_progress';
+                return (
+                  <div key={tk.id} style={{
+                    background: '#fff',
+                    borderRadius: '8px',
+                    padding: '0.75rem 1rem',
+                    border: `1px solid ${isResolved ? '#bbf7d0' : isProgress ? '#bfdbfe' : '#fef08a'}`
+                  }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
+                      <strong style={{ fontSize: '0.9rem' }}>{tk.subject}</strong>
+                      <span style={{
+                        fontSize: '0.75rem',
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: '12px',
+                        background: isResolved ? '#dcfce7' : isProgress ? '#dbeafe' : '#fef9c3',
+                        color: isResolved ? '#15803d' : isProgress ? '#1d4ed8' : '#854d0e',
+                      }}>
+                        {isResolved ? '🟢 हल हो गई (Resolved)' : isProgress ? '🔵 प्रक्रिया में (In Progress)' : '🟡 लंबित (Open)'}
+                      </span>
+                    </div>
+
+                    <p className="small" style={{ margin: '0.25rem 0 0.5rem', color: '#475569' }}>
+                      {tk.description}
+                    </p>
+
+                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>श्रेणी: {TICKET_CATEGORIES.find(c => c.value === tk.category)?.hi || tk.category}</span>
+                      <span>{new Date(tk.created_at).toLocaleDateString('hi-IN')}</span>
+                    </div>
+
+                    {/* एडमिन का समाधान नोट */}
+                    {tk.admin_notes && (
+                      <div style={{
+                        marginTop: '0.5rem',
+                        padding: '0.5rem 0.75rem',
+                        background: '#f8fafc',
+                        borderRadius: '6px',
+                        borderLeft: '3px solid #2563eb',
+                        fontSize: '0.8rem',
+                        color: '#1e293b'
+                      }}>
+                        <strong>{t('Admin Reply: ', 'एडमिन का समाधान/उत्तर: ')}</strong>
+                        {tk.admin_notes}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
 
     {/* लॉग आउट सेक्शन */}
     <div className="panel" style={{ marginTop: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
