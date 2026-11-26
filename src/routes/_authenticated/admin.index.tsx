@@ -266,6 +266,7 @@ function AdsAdmin() {
   );
 
   return (
+    <>
     <section className="app-page">
       <h1>{t("Ad manager", "विज्ञापन प्रबंधन")}</h1>
       <div className="panel">
@@ -483,6 +484,7 @@ function AdsAdmin() {
       </div>
     </section>
     <AdminSupportTicketsCard />
+    </>
   );
 }
 /* ========================================================
