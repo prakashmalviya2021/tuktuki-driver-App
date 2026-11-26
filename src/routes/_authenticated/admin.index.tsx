@@ -8,6 +8,7 @@ import { useLanguage } from "@/components/language";
 import { PlaceInput } from "@/components/place-input";
 import { compressImage } from "@/lib/image-compress";
 import { currentPosition, reverseGeocode, type Place } from "@/lib/geo";
+
 export const Route = createFileRoute("/_authenticated/admin/")({
   head: () => ({
     meta: [
@@ -28,6 +29,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
   }),
   component: AdsAdmin,
 });
+
 function AdsAdmin() {
   const { t } = useLanguage();
   const [locating, setLocating] = useState(false);
@@ -64,22 +66,44 @@ function AdsAdmin() {
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
+
+  const [adminDeletePhone, setAdminDeletePhone] = useState("");
+  const [adminDeleteBusy, setAdminDeleteBusy] = useState(false);
+  const [adminDeleteMsg, setAdminDeleteMsg] = useState("");
+
   async function upload() {
-  if (!files?.length && !f.headline.trim()) return;
-  setBusy(true);
-  setMsg("");
-  try {
-    if (files?.length) {
-      for (const file of Array.from(files)) {
-        const path = `${crypto.randomUUID()}-${file.name.replace(/[^\w.]/g, "_")}`;
-        const up = await supabase.storage.from("ad-banners").upload(path, await compressImage(file, 1280));
-        if (up.error) throw up.error;
+    if (!files?.length && !f.headline.trim()) return;
+    setBusy(true);
+    setMsg("");
+    try {
+      if (files?.length) {
+        for (const file of Array.from(files)) {
+          const path = `${crypto.randomUUID()}-${file.name.replace(/[^\w.]/g, "_")}`;
+          const up = await supabase.storage.from("ad-banners").upload(path, await compressImage(file, 1280));
+          if (up.error) throw up.error;
+          const { error } = await supabase.from("advertisements").insert({
+            banner_url: path,
+            destination_link: f.link || null,
+            target_app: f.target,
+            headline: f.headline || null,
+            details: f.details || null,
+            status: "active",
+            target_city: f.city,
+            target_latitude: Number(f.lat),
+            target_longitude: Number(f.lng),
+            target_radius_km: Number(f.radius) || 50,
+          });
+          if (error) throw error;
+        }
+        setMsg(t(`${files.length} ad(s) added.`, `${files.length} विज्ञापन जोड़े गए।`));
+        setFiles(null);
+      } else {
         const { error } = await supabase.from("advertisements").insert({
-          banner_url: path,
+          banner_url: "text",
           destination_link: f.link || null,
           target_app: f.target,
-          headline: f.headline || null,
-          details: f.details || null,
+          headline: f.headline.trim(),
+          details: f.details.trim() || null,
           status: "active",
           target_city: f.city,
           target_latitude: Number(f.lat),
@@ -87,34 +111,17 @@ function AdsAdmin() {
           target_radius_km: Number(f.radius) || 50,
         });
         if (error) throw error;
+        setMsg(t("Text ad added successfully.", "टेक्स्ट विज्ञापन सफलतापूर्वक जोड़ा गया।"));
       }
-      setMsg(t(`${files.length} ad(s) added.`, `${files.length} विज्ञापन जोड़े गए।`));
-      setFiles(null);
-    } else {
-      // बिना फ़ोटो वाला टेक्स्ट विज्ञापन
-      const { error } = await supabase.from("advertisements").insert({
-        banner_url: "text",
-        destination_link: f.link || null,
-        target_app: f.target,
-        headline: f.headline.trim(),
-        details: f.details.trim() || null,
-        status: "active",
-        target_city: f.city,
-        target_latitude: Number(f.lat),
-        target_longitude: Number(f.lng),
-        target_radius_km: Number(f.radius) || 50,
-      });
-      if (error) throw error;
-      setMsg(t("Text ad added successfully.", "टेक्स्ट विज्ञापन सफलतापूर्वक जोड़ा गया।"));
+      setF((prev) => ({ ...prev, headline: "", details: "", link: "" }));
+      void ads.refetch();
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : "Upload failed");
+    } finally {
+      setBusy(false);
     }
-    setF((prev) => ({ ...prev, headline: "", details: "", link: "" }));
-    void ads.refetch();
-  } catch (e) {
-    setMsg(e instanceof Error ? e.message : "Upload failed");
-  } finally {
-    setBusy(false);
   }
-}
+
   async function toggle(id: number, status: string | null) {
     await supabase
       .from("advertisements")
@@ -122,12 +129,14 @@ function AdsAdmin() {
       .eq("id", id);
     void ads.refetch();
   }
+
   async function remove(id: number, path: string) {
     if (!confirm(t("Delete this ad?", "यह विज्ञापन हटाएँ?"))) return;
     if (!/^https?:/.test(path)) await supabase.storage.from("ad-banners").remove([path]);
     await supabase.from("advertisements").delete().eq("id", id);
     void ads.refetch();
   }
+
   function selectLocation(place: Place) {
     setF((previous) => ({
       ...previous,
@@ -136,6 +145,7 @@ function AdsAdmin() {
       lng: place.pos[1].toFixed(5),
     }));
   }
+
   async function locateCity() {
     setLocating(true);
     try {
@@ -153,12 +163,14 @@ function AdsAdmin() {
       setLocating(false);
     }
   }
+
   const inp = (k: keyof typeof f, l: string, type = "text") => (
     <label className="field">
       <span>{l}</span>
       <input type={type} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
     </label>
   );
+
   return (
     <section className="app-page">
       <h1>{t("Ad manager", "विज्ञापन प्रबंधन")}</h1>
@@ -195,9 +207,9 @@ function AdsAdmin() {
           </select>
         </label>
         <Button disabled={(!files?.length && !f.headline.trim()) || busy} onClick={upload}>
-  {busy ? <Loader2 className="animate-spin" /> : <Upload />}
-  {files?.length ? t("Upload ads", "विज्ञापन अपलोड करें") : t("Publish Text Ad", "टेक्स्ट विज्ञापन प्रकाशित करें")}
-</Button>
+          {busy ? <Loader2 className="animate-spin" /> : <Upload />}
+          {files?.length ? t("Upload ads", "विज्ञापन अपलोड करें") : t("Publish Text Ad", "टेक्स्ट विज्ञापन प्रकाशित करें")}
+        </Button>
         {msg && <p className="form-note">{msg}</p>}
       </div>
       <h2>
@@ -231,6 +243,70 @@ function AdsAdmin() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* एडमिन: मोबाइल नंबर द्वारा अकाउंट डिलीट करने का टूल */}
+      <div className="panel" style={{ marginTop: "2rem", border: "1px solid hsl(var(--destructive) / 0.4)" }}>
+        <h2 style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "hsl(var(--destructive))" }}>
+          <Trash2 size={20} />
+          {t("Delete User Account (By Mobile)", "यूज़र अकाउंट डिलीट करें (मोबाइल नंबर द्वारा)")}
+        </h2>
+        <p className="muted small">
+          {t(
+            "Enter any 10-digit mobile number to permanently delete that user, their documents and entire account.",
+            "किसी भी यूज़र का 10 अंकों का मोबाइल नंबर डालें। उसका अकाउंट, दस्तावेज़ और डेटा हमेशा के लिए हट जाएगा।",
+          )}
+        </p>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!adminDeletePhone || adminDeletePhone.length < 10) {
+              setAdminDeleteMsg("कृपया 10 अंकों का मोबाइल नंबर डालें।");
+              return;
+            }
+            if (!window.confirm(`क्या आप वाकई मोबाइल ${adminDeletePhone} का अकाउंट हमेशा के लिए डिलीट करना चाहते हैं?`)) return;
+            setAdminDeleteBusy(true);
+            setAdminDeleteMsg("");
+            try {
+              const { data, error } = await (supabase.rpc as any)("admin_delete_account_by_mobile", {
+                p_mobile: adminDeletePhone,
+              });
+              if (error) throw error;
+              setAdminDeleteMsg(`सफलतापूर्वक डिलीट हुआ: ${(data as any)?.user_name || ""} (${adminDeletePhone})`);
+              setAdminDeletePhone("");
+            } catch (err: any) {
+              setAdminDeleteMsg("त्रुटि: " + (err?.message || "अकाउंट डिलीट नहीं हो सका।"));
+            } finally {
+              setAdminDeleteBusy(false);
+            }
+          }}
+          style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}
+        >
+          <input
+            type="tel"
+            placeholder="10 अंकों का मोबाइल नंबर"
+            maxLength={10}
+            value={adminDeletePhone}
+            onChange={(e) => setAdminDeletePhone(e.target.value.replace(/\D/g, ""))}
+            style={{ padding: "0.5rem 0.75rem", borderRadius: "6px", border: "1px solid #ccc", minWidth: "220px" }}
+          />
+          <Button variant="destructive" type="submit" disabled={adminDeleteBusy}>
+            {adminDeleteBusy ? <Loader2 size={16} className="animate-spin" /> : <Trash2 size={16} />}
+            अकाउंट हमेशा के लिए हटाएं
+          </Button>
+        </form>
+        {adminDeleteMsg && (
+          <p
+            style={{
+              marginTop: "0.5rem",
+              fontWeight: 600,
+              color: adminDeleteMsg.startsWith("सफलतापूर्वक") ? "green" : "red",
+            }}
+          >
+            {adminDeleteMsg}
+          </p>
+        )}
       </div>
     </section>
   );
