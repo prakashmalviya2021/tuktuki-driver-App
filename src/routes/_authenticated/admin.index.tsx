@@ -482,6 +482,7 @@ function AdsAdmin() {
         )}
       </div>
     </section>
+    <AdminSupportTicketsCard />
   );
 }
 /* ========================================================
