@@ -308,15 +308,6 @@ function Index() {
           </p>
           <div className="hero-actions">
             {/* सवारी बटन - ड्राइवर ऐप में 100% छुपा रहेगा */}
-            {activeRole !== 'driver' && (
-              <Button size="lg" asChild>
-                <Link to={isLoggedIn ? "/app" : "/auth"} search={isLoggedIn ? undefined : { role: 'rider' }}>
-                  {isLoggedIn ? t('Book Ride Now', 'सफ़र शुरू करें') : t('I am a Sawari (Passenger)', 'मैं सवारी हूँ')}
-                  <ArrowRight />
-                </Link>
-              </Button>
-            )}
-
             {/* ड्राइवर बटन - सवारी ऐप में 100% छुपा रहेगा */}
             {activeRole !== 'rider' && (
               <Button variant="outline" size="lg" asChild>
@@ -396,7 +387,6 @@ function Index() {
         <Link to="/" className="brand">tuktuki.</Link>
         <span>{t('A little more local. A little more together.', 'थोड़ा और अपना। थोड़ा और साथ।')}</span>
         <span>© 2026 Tuktuki</span>
-        <Link to="/admin-login" className="admin-link">Admin Panel / एडमिन लॉगिन</Link>
       </footer>
 
       {/* नीचे की विज्ञापन पट्टी */}
