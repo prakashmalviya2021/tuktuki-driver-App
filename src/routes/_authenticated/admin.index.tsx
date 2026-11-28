@@ -54,34 +54,32 @@ function AdsAdmin() {
     },
   });
 
-  const [headline, setHeadline] = useState("");
-  const [targetUrl, setTargetUrl] = useState("");
-  const [targetAudience, setTargetAudience] = useState("both");
-  const [bannerFiles, setBannerFiles] = useState<File[]>([]);
-  const [radiusKm, setRadiusKm] = useState(50);
-  const [cityName, setCityName] = useState("Ashta");
-  const [lat, setLat] = useState<number | null>(23.0207);
-  const [lng, setLng] = useState<number | null>(76.7212);
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState("");
-  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [files, setFiles] = useState<FileList | null>(null);
+  const [f, setF] = useState({
+    city: "Ashta",
+    lat: "23.0207",
+    lng: "76.7212",
+    radius: "50",
+    link: "",
+    target: "both",
+    headline: "",
+  });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
 
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    setError("");
-    if (!bannerFiles.length) {
-      setError("कम से कम एक बैनर फ़ोटो चुनें");
+  async function upload() {
+    if (!files?.length) {
+      setMsg("कृपया कम से कम एक बैनर फ़ोटो चुनें।");
       return;
     }
-    setUploading(true);
-    setUploadProgress({ done: 0, total: bannerFiles.length });
-
+    setBusy(true);
+    setMsg("");
     try {
+      const fileList = Array.from(files);
       const count = ads.data?.length ?? 0;
-      let done = 0;
 
-      for (let i = 0; i < bannerFiles.length; i++) {
-        const file = bannerFiles[i];
+      for (let i = 0; i < fileList.length; i++) {
+        const file = fileList[i];
         const compressed = await compressImage(file, {
           maxWidth: 1600,
           maxHeight: 900,
@@ -91,48 +89,36 @@ function AdsAdmin() {
         const ext = file.name.split(".").pop() || "jpg";
         const path = `ads/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
-        const { error: upErr } = await supabase.storage
-          .from("ad-banners")
-          .upload(path, compressed, {
-            contentType: compressed.type || "image/jpeg",
-            upsert: false,
-          });
-        if (upErr) throw upErr;
+        const up = await supabase.storage.from("ad-banners").upload(path, compressed, {
+          contentType: compressed.type || "image/jpeg",
+          upsert: false,
+        });
+        if (up.error) throw up.error;
 
         const { error: insErr } = await supabase.from("advertisements").insert({
-          headline: headline.trim() || null,
+          headline: f.headline.trim() || null,
           banner_url: path,
-          target_url: targetUrl.trim() || null,
-          target_audience: targetAudience,
-          center_lat: lat,
-          center_lng: lng,
-          radius_km: radiusKm,
-          city_name: cityName.trim() || null,
+          target_url: f.link.trim() || null,
+          target_audience: f.target,
+          center_lat: Number(f.lat) || 23.0207,
+          center_lng: Number(f.lng) || 76.7212,
+          radius_km: Number(f.radius) || 50,
+          city_name: f.city.trim() || null,
           sort_order: count + i,
           is_active: true,
         });
         if (insErr) throw insErr;
-
-        done++;
-        setUploadProgress({ done, total: bannerFiles.length });
       }
 
-      setBannerFiles([]);
-      setHeadline("");
-      setTargetUrl("");
+      setMsg(t(`${fileList.length} ad(s) added successfully.`, `${fileList.length} विज्ञापन सफलतापूर्वक जोड़े गए।`));
+      setFiles(null);
+      setF((prev) => ({ ...prev, headline: "", link: "" }));
       void ads.refetch();
-    } catch (err: any) {
-      setError(err?.message || "अपलोड नहीं हो सका");
+    } catch (e: any) {
+      setMsg(e?.message || "अपलोड नहीं हो सका");
     } finally {
-      setUploading(false);
-      setUploadProgress(null);
+      setBusy(false);
     }
-  }
-
-  async function handleDelete(id: string) {
-    if (!confirm("क्या आप इस विज्ञापन को हटाना चाहते हैं?")) return;
-    await supabase.from("advertisements").delete().eq("id", id);
-    void ads.refetch();
   }
 
   async function handleToggle(id: string, current: boolean) {
@@ -140,152 +126,171 @@ function AdsAdmin() {
     void ads.refetch();
   }
 
-  return (
-    <section className="admin-card">
-      <h2>{t("Ad manager", "विज्ञापन प्रबंधक")}</h2>
+  async function handleDelete(id: string) {
+    if (!confirm(t("Delete this ad?", "क्या आप इस विज्ञापन को हटाना चाहते हैं?"))) return;
+    await supabase.from("advertisements").delete().eq("id", id);
+    void ads.refetch();
+  }
 
-      <form onSubmit={handleCreate} className="admin-form">
-        <label>
-          {t("Banner images (choose many)", "बैनर फ़ोटो (एक या अधिक चुनें)")}
+  function selectLocation(place: Place) {
+    setF((prev) => ({
+      ...prev,
+      city: place.name.split(",")[0] ?? place.name,
+      lat: place.lat.toFixed(5),
+      lng: place.lng.toFixed(5),
+    }));
+  }
+
+  async function locateCity() {
+    setLocating(true);
+    try {
+      const pos = await currentPosition();
+      const name = await reverseGeocode(pos.lat, pos.lng);
+      setF((prev) => ({
+        ...prev,
+        city: name ? (name.split(",")[0] ?? name) : prev.city,
+        lat: pos.lat.toFixed(5),
+        lng: pos.lng.toFixed(5),
+      }));
+    } catch (err: any) {
+      alert(err?.message || "लोकेशन नहीं मिल सकी");
+    } finally {
+      setLocating(false);
+    }
+  }
+
+  return (
+    <section className="app-page">
+      <h1>{t("Ad manager", "विज्ञापन प्रबंधक")}</h1>
+
+      <div className="panel">
+        <label className="field">
+          <span>{t("Banner images (choose many)", "बैनर फ़ोटो (एक या कई चुनें)")}</span>
           <input
             type="file"
             accept="image/*"
             multiple
-            onChange={(e) => setBannerFiles(Array.from(e.target.files || []))}
+            onChange={(e) => setFiles(e.target.files)}
           />
         </label>
 
-        <div className="grid-2">
+        <div className="form-grid">
           <PlaceInput
             label={t("City / location (search)", "शहर या स्थान (सर्च करें)")}
             placeholder={t("Type city name...", "शहर का नाम लिखें...")}
-            onSelect={(p: Place) => {
-              setCityName(p.name);
-              setLat(p.lat);
-              setLng(p.lng);
-            }}
+            onSelect={selectLocation}
           />
-          <label>
-            {t("Radius km", "दायरा (किमी)")}
+
+          <label className="field">
+            <span>{t("Radius km", "दायरा (किमी)")}</span>
             <input
               type="number"
               min={1}
               max={500}
-              value={radiusKm}
-              onChange={(e) => setRadiusKm(Number(e.target.value))}
+              value={f.radius}
+              onChange={(e) => setF({ ...f, radius: e.target.value })}
             />
           </label>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={locating}
-          onClick={async () => {
-            setLocating(true);
-            try {
-              const pos = await currentPosition();
-              setLat(pos.lat);
-              setLng(pos.lng);
-              const name = await reverseGeocode(pos.lat, pos.lng);
-              if (name) setCityName(name);
-            } catch (err: any) {
-              alert(err?.message || "लोकेशन नहीं मिल सकी");
-            } finally {
-              setLocating(false);
-            }
-          }}
-        >
-          <MapPin size={14} />
-          {locating ? t("Locating...", "ढूंढ रहे हैं...") : t("Use my current location", "मेरी मौजूदा लोकेशन लें")}
-        </Button>
+        <div style={{ margin: "0.25rem 0" }}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={locating}
+            onClick={() => void locateCity()}
+          >
+            <MapPin size={14} />
+            {locating ? t("Locating...", "ढूंढ रहे हैं...") : t("Use my current location", "मेरी मौजूदा लोकेशन लें")}
+          </Button>
+        </div>
 
-        <div className="grid-2">
-          <label>
-            {t("Centre latitude", "अक्षांश (Latitude)")}
+        <div className="form-grid">
+          <label className="field">
+            <span>{t("Centre latitude", "अक्षांश (Latitude)")}</span>
             <input
               type="number"
               step="any"
-              value={lat ?? ""}
-              onChange={(e) => setLat(e.target.value ? Number(e.target.value) : null)}
+              value={f.lat}
+              onChange={(e) => setF({ ...f, lat: e.target.value })}
             />
           </label>
-          <label>
-            {t("Centre longitude", "देशांतर (Longitude)")}
+          <label className="field">
+            <span>{t("Centre longitude", "देशांतर (Longitude)")}</span>
             <input
               type="number"
               step="any"
-              value={lng ?? ""}
-              onChange={(e) => setLng(e.target.value ? Number(e.target.value) : null)}
+              value={f.lng}
+              onChange={(e) => setF({ ...f, lng: e.target.value })}
             />
           </label>
         </div>
 
-        <label>
-          {t("Offer headline (optional)", "ऑफ़र हेडलाइन (वैकल्पिक)")}
+        <label className="field">
+          <span>{t("Offer headline (optional)", "ऑफ़र हेडलाइन (वैकल्पिक)")}</span>
           <input
             type="text"
-            value={headline}
-            onChange={(e) => setHeadline(e.target.value)}
+            value={f.headline}
+            onChange={(e) => setF({ ...f, headline: e.target.value })}
             placeholder={t("e.g. 20% off on Diwali", "उदा. दिवाली स्पेशल 20% छूट")}
           />
         </label>
 
-        <label>
-          {t("Target URL / Phone (optional)", "लिंक या फ़ोन नंबर (वैकल्पिक)")}
+        <label className="field">
+          <span>{t("Target URL / Phone (optional)", "लिंक या फ़ोन नंबर (वैकल्पिक)")}</span>
           <input
             type="text"
-            value={targetUrl}
-            onChange={(e) => setTargetUrl(e.target.value)}
+            value={f.link}
+            onChange={(e) => setF({ ...f, link: e.target.value })}
             placeholder="https://... या tel:98xxxx"
           />
         </label>
 
-        <label>
-          {t("Target audience", "किन्हें दिखेगा")}
-          <select value={targetAudience} onChange={(e) => setTargetAudience(e.target.value)}>
+        <label className="field">
+          <span>{t("Target audience", "किन्हें दिखेगा")}</span>
+          <select value={f.target} onChange={(e) => setF({ ...f, target: e.target.value })}>
             <option value="both">{t("Both (Riders & Drivers)", "दोनों (सवारी व ड्राइवर)")}</option>
             <option value="rider">{t("Riders only", "केवल सवारी")}</option>
             <option value="driver">{t("Drivers only", "केवल ड्राइवर")}</option>
           </select>
         </label>
 
-        {error && <p className="form-error">{error}</p>}
-        {uploadProgress && (
-          <p className="small muted">
-            {t("Uploading", "अपलोड हो रहा है")} {uploadProgress.done} / {uploadProgress.total}...
-          </p>
-        )}
-
-        <Button type="submit" disabled={uploading}>
-          {uploading ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-          {uploading ? t("Uploading...", "अपलोड हो रहा है...") : t("Upload advertisement(s)", "विज्ञापन जोड़ें")}
+        <Button disabled={!files?.length || busy} onClick={() => void upload()}>
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+          {busy ? t("Uploading...", "अपलोड हो रहा है...") : t("Upload advertisement(s)", "विज्ञापन जोड़ें")}
         </Button>
-      </form>
 
-      <div className="admin-ad-list" style={{ marginTop: "2rem" }}>
-        <h3>{t("Active advertisements", "मौजूदा विज्ञापन")}</h3>
-        {ads.isLoading && <p className="small muted">{t("Loading...", "लोड हो रहा है...")}</p>}
+        {msg && <p className="form-note">{msg}</p>}
+      </div>
+
+      <h2 style={{ marginTop: "2rem" }}>
+        {t("Active advertisements", "मौजूदा विज्ञापन")} ({ads.data?.length ?? 0})
+      </h2>
+
+      {ads.isLoading && <p className="small muted">{t("Loading...", "लोड हो रहा है...")}</p>}
+
+      <div className="ad-grid">
         {ads.data?.map((ad) => (
-          <div key={ad.id} className="admin-ad-item">
-            {ad.preview && <img src={ad.preview} alt={ad.headline || "Ad banner"} />}
-            <div className="admin-ad-meta">
+          <div key={ad.id} className="panel" style={{ padding: "0.75rem" }}>
+            {ad.preview && <img src={ad.preview} alt="" className="ad-thumb" />}
+            <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
               <strong>{ad.headline || t("Untitled banner", "बिना हेडलाइन")}</strong>
-              <span className="small muted">
+              <span className="muted small">
                 {ad.city_name || "All cities"} · {ad.radius_km} km ·{" "}
                 {ad.target_audience === "both" ? "सभी" : ad.target_audience === "driver" ? "ड्राइवर" : "सवारी"}
               </span>
             </div>
-            <div className="admin-ad-actions">
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", paddingTop: "0.5rem" }}>
               <Button
                 size="sm"
-                variant={ad.is_active ? "outline" : "secondary"}
-                onClick={() => handleToggle(ad.id, ad.is_active)}
+                variant={ad.is_active ? "default" : "outline"}
+                onClick={() => void handleToggle(ad.id, ad.is_active)}
               >
-                {ad.is_active ? t("Pause", "रोकें") : t("Activate", "सक्रिय करें")}
+                {ad.is_active ? t("Active", "चालू") : t("Paused", "रुका")}
               </Button>
-              <Button size="sm" variant="destructive" onClick={() => handleDelete(ad.id)}>
+              <Button size="sm" variant="destructive" onClick={() => void handleDelete(ad.id)}>
                 <Trash2 size={14} />
               </Button>
             </div>
