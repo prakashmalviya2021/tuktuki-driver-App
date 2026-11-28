@@ -49,7 +49,7 @@ function BookRide() {
     const { error } = await supabase.from('trips').insert({ rider_id: me.data.id, vehicle_category: cat, pickup_address: pa, pickup_lat: pickup[0], pickup_lng: pickup[1], drop_address: da, drop_lat: drop[0], drop_lng: drop[1], distance_km: Number(km.toFixed(2)), fare: upfrontFare(f.base_fare, f.per_km, km), payment_mode: pay });
     setBusy(false); if (error) setMsg(error.message); else { setPickup(null); setDrop(null); setPa(''); setDa(''); void qc.invalidateQueries({ queryKey: ['my-trips'] }); }
   }
-  if (mode === 'driver') return <section className="app-page"><ModeSwitch mode={mode} setMode={setMode} /><DriverHome /></section>;
+  if (mode === 'driver') return <section className="app-page"><DriverHome /></section>;
   return <section className="app-page">{me.data?.driver && <ModeSwitch mode={mode} setMode={setMode} />}
     {active.data ? <RiderActiveTrip /> : <>
       <h1>{t('Where to?', 'कहाँ जाना है?')}</h1>
