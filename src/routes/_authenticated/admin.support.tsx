@@ -81,37 +81,38 @@ function AdminSupportPage() {
     setAdminDeleteMsg('');
 
     try {
-      const { data: profile, error: profErr } = await supabase
-        .from('profiles')
-        .select('id, full_name, mobile')
-        .eq('mobile', clean)
-        .maybeSingle();
+      // 1. प्रोफ़ाइल से यूज़र खोजना
+const { data: profile, error: profErr } = await supabase
+  .from('profiles')
+  .select('id, first_name, last_name, phone')
+  .or(`phone.eq.${clean},phone.eq.+91${clean}`)
+  .maybeSingle();
 
-      if (profErr) throw profErr;
-      if (!profile) {
-        setAdminDeleteMsg(`मोबाइल नंबर ${clean} से कोई यूज़र नहीं मिला।`);
-        return;
-      }
+if (profErr) throw profErr;
+if (!profile) {
+  setAdminDeleteMsg(`मोबाइल नंबर ${clean} से कोई यूज़र नहीं मिला।`);
+  return;
+}
 
-      const { data: rolesData, error: rolesErr } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', profile.id);
+const { data: rolesData, error: rolesErr } = await supabase
+  .from('user_roles')
+  .select('role')
+  .eq('user_id', profile.id);
 
-      if (rolesErr) throw rolesErr;
+if (rolesErr) throw rolesErr;
 
-      const roles = (rolesData || []).map((r) => r.role);
-      const isAdmin = roles.includes('admin');
-      const isDriver = roles.includes('driver');
+const roles = (rolesData || []).map((r) => r.role);
+const isAdmin = roles.includes('admin');
+const isDriver = roles.includes('driver');
 
-      setFoundUser({
-        id: profile.id,
-        name: profile.full_name || 'अज्ञात नाम',
-        phone: profile.mobile,
-        isAdmin,
-        isDriver,
-        roles,
-      });
+setFoundUser({
+  id: profile.id,
+  name: `${profile.first_name || ''} ${profile.last_name || ''}`.trim() || 'User',
+  phone: profile.phone,
+  isAdmin,
+  isDriver,
+  roles,
+});
     } catch (err) {
       setAdminDeleteMsg('यूज़र खोजने में गड़बड़: ' + (err instanceof Error ? err.message : 'Error'));
     } finally {
