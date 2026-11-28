@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, MapPin, Trash2, Upload } from "lucide-react";
+import { Loader2, MapPin, Trash2, Upload, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useLanguage } from "@/components/language";
@@ -45,10 +45,13 @@ function AdsAdmin() {
       return Promise.all(
         data.map(async (a) => ({
           ...a,
-          preview: /^https?:/.test(a.banner_url)
-            ? a.banner_url
-            : (await supabase.storage.from("ad-banners").createSignedUrl(a.banner_url, 3600)).data
-                ?.signedUrl,
+          preview:
+            !a.banner_url || a.banner_url === "text"
+              ? null
+              : /^https?:/.test(a.banner_url)
+              ? a.banner_url
+              : (await supabase.storage.from("ad-banners").createSignedUrl(a.banner_url, 3600)).data
+                  ?.signedUrl,
         }))
       );
     },
@@ -63,56 +66,80 @@ function AdsAdmin() {
     link: "",
     target: "both",
     headline: "",
+    details: "",
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
 
   async function upload() {
-    if (!files?.length) {
-      setMsg("कृपया कम से कम एक बैनर फ़ोटो चुनें।");
+    // अगर न फोटो चुनी है और न ही हेडलाइन लिखी है
+    if (!files?.length && !f.headline.trim()) {
+      setMsg(t("Please choose an image or enter a headline.", "कृपया बैनर फ़ोटो चुनें या ऑफ़र हेडलाइन लिखें।"));
       return;
     }
+
     setBusy(true);
     setMsg("");
     try {
-      const fileList = Array.from(files);
       const count = ads.data?.length ?? 0;
 
-      for (let i = 0; i < fileList.length; i++) {
-        const file = fileList[i];
-        const compressed = await compressImage(file, {
-          maxWidth: 1600,
-          maxHeight: 900,
-          quality: 0.82,
-        });
+      if (files?.length) {
+        // फ़ोटो वाले विज्ञापन
+        const fileList = Array.from(files);
+        for (let i = 0; i < fileList.length; i++) {
+          const file = fileList[i];
+          const compressed = await compressImage(file, {
+            maxWidth: 1600,
+            maxHeight: 900,
+            quality: 0.82,
+          });
 
-        const ext = file.name.split(".").pop() || "jpg";
-        const path = `ads/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+          const ext = file.name.split(".").pop() || "jpg";
+          const path = `ads/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
-        const up = await supabase.storage.from("ad-banners").upload(path, compressed, {
-          contentType: compressed.type || "image/jpeg",
-          upsert: false,
-        });
-        if (up.error) throw up.error;
+          const up = await supabase.storage.from("ad-banners").upload(path, compressed, {
+            contentType: compressed.type || "image/jpeg",
+            upsert: false,
+          });
+          if (up.error) throw up.error;
 
+          const { error: insErr } = await supabase.from("advertisements").insert({
+            banner_url: path,
+            headline: f.headline.trim() || null,
+            details: f.details.trim() || null,
+            destination_link: f.link.trim() || null,
+            target_app: f.target,
+            target_city: f.city.trim() || null,
+            target_latitude: Number(f.lat) || 23.0207,
+            target_longitude: Number(f.lng) || 76.7212,
+            target_radius_km: Number(f.radius) || 50,
+            sort_order: count + i,
+            status: "active",
+          });
+          if (insErr) throw insErr;
+        }
+        setMsg(t(`${fileList.length} ad(s) added successfully.`, `${fileList.length} विज्ञापन सफलतापूर्वक जोड़े गए।`));
+        setFiles(null);
+      } else {
+        // केवल टेक्स्ट वाला विज्ञापन (बिना फ़ोटो के)
         const { error: insErr } = await supabase.from("advertisements").insert({
-          headline: f.headline.trim() || null,
-          banner_url: path,
-          target_url: f.link.trim() || null,
-          target_audience: f.target,
-          center_lat: Number(f.lat) || 23.0207,
-          center_lng: Number(f.lng) || 76.7212,
-          radius_km: Number(f.radius) || 50,
-          city_name: f.city.trim() || null,
-          sort_order: count + i,
-          is_active: true,
+          banner_url: "text",
+          headline: f.headline.trim(),
+          details: f.details.trim() || null,
+          destination_link: f.link.trim() || null,
+          target_app: f.target,
+          target_city: f.city.trim() || null,
+          target_latitude: Number(f.lat) || 23.0207,
+          target_longitude: Number(f.lng) || 76.7212,
+          target_radius_km: Number(f.radius) || 50,
+          sort_order: count,
+          status: "active",
         });
         if (insErr) throw insErr;
+        setMsg(t("Text advertisement published successfully.", "टेक्स्ट विज्ञापन सफलतापूर्वक प्रकाशित किया गया।"));
       }
 
-      setMsg(t(`${fileList.length} ad(s) added successfully.`, `${fileList.length} विज्ञापन सफलतापूर्वक जोड़े गए।`));
-      setFiles(null);
-      setF((prev) => ({ ...prev, headline: "", link: "" }));
+      setF((prev) => ({ ...prev, headline: "", details: "", link: "" }));
       void ads.refetch();
     } catch (e: any) {
       setMsg(e?.message || "अपलोड नहीं हो सका");
@@ -121,18 +148,26 @@ function AdsAdmin() {
     }
   }
 
-  async function handleToggle(id: string, current: boolean) {
-    await supabase.from("advertisements").update({ is_active: !current }).eq("id", id);
+  async function handleToggle(id: number | string, isCurrentActive: boolean) {
+    await supabase
+      .from("advertisements")
+      .update({ status: isCurrentActive ? "paused" : "active" })
+      .eq("id", id);
     void ads.refetch();
   }
 
-  async function handleDelete(id: string) {
+  async function handleDelete(id: number | string, path: string) {
     if (!confirm(t("Delete this ad?", "क्या आप इस विज्ञापन को हटाना चाहते हैं?"))) return;
+    if (path && path !== "text" && !/^https?:/.test(path)) {
+      try {
+        await supabase.storage.from("ad-banners").remove([path]);
+      } catch {}
+    }
     await supabase.from("advertisements").delete().eq("id", id);
     void ads.refetch();
   }
 
-   function selectLocation(place: Place) {
+  function selectLocation(place: Place) {
     setF((prev) => ({
       ...prev,
       city: place.label.split(",")[0] ?? place.label,
@@ -140,6 +175,7 @@ function AdsAdmin() {
       lng: place.pos[1].toFixed(5),
     }));
   }
+
   async function locateCity() {
     setLocating(true);
     try {
@@ -158,13 +194,16 @@ function AdsAdmin() {
     }
   }
 
+  // अगर कोई फ़ोटो चुनी है या हेडलाइन में कुछ लिखा है, तो बटन एक्टिव रहेगा
+  const canSubmit = Boolean(files?.length || f.headline.trim());
+
   return (
     <section className="app-page">
       <h1>{t("Ad manager", "विज्ञापन प्रबंधक")}</h1>
 
       <div className="panel">
         <label className="field">
-          <span>{t("Banner images (choose many)", "बैनर फ़ोटो (एक या कई चुनें)")}</span>
+          <span>{t("Banner images (optional if publishing text ad)", "बैनर फ़ोटो (वैकल्पिक - केवल टेक्स्ट विज्ञापन के लिए छोड़ सकते हैं)")}</span>
           <input
             type="file"
             accept="image/*"
@@ -174,7 +213,7 @@ function AdsAdmin() {
         </label>
 
         <div className="form-grid">
-                    <PlaceInput
+          <PlaceInput
             icon={<MapPin size={16} />}
             label={t("City / location (search)", "शहर या स्थान (सर्च करें)")}
             placeholder={t("Type city name...", "शहर का नाम लिखें...")}
@@ -229,12 +268,22 @@ function AdsAdmin() {
         </div>
 
         <label className="field">
-          <span>{t("Offer headline (optional)", "ऑफ़र हेडलाइन (वैकल्पिक)")}</span>
+          <span>{t("Offer headline (required for text ad)", "ऑफ़र हेडलाइन (टेक्स्ट विज्ञापन के लिए अनिवार्य)")}</span>
           <input
             type="text"
             value={f.headline}
             onChange={(e) => setF({ ...f, headline: e.target.value })}
-            placeholder={t("e.g. 20% off on Diwali", "उदा. दिवाली स्पेशल 20% छूट")}
+            placeholder={t("e.g. 20% off on Diwali or PRAKASH", "उदा. दिवाली स्पेशल 20% छूट")}
+          />
+        </label>
+
+        <label className="field">
+          <span>{t("Offer details / description (optional)", "ऑफ़र विवरण / जानकारी (वैकल्पिक)")}</span>
+          <input
+            type="text"
+            value={f.details}
+            onChange={(e) => setF({ ...f, details: e.target.value })}
+            placeholder={t("e.g. Visit shop near Bus Stand, Sonkatch", "उदा. बस स्टैंड के पास, सोनकच्छ")}
           />
         </label>
 
@@ -257,9 +306,19 @@ function AdsAdmin() {
           </select>
         </label>
 
-        <Button disabled={!files?.length || busy} onClick={() => void upload()}>
-          {busy ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-          {busy ? t("Uploading...", "अपलोड हो रहा है...") : t("Upload advertisement(s)", "विज्ञापन जोड़ें")}
+        <Button disabled={!canSubmit || busy} onClick={() => void upload()}>
+          {busy ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : files?.length ? (
+            <Upload size={16} />
+          ) : (
+            <FileText size={16} />
+          )}
+          {busy
+            ? t("Publishing...", "प्रकाशित हो रहा है...")
+            : files?.length
+            ? t("Upload advertisement(s)", "विज्ञापन जोड़ें (फ़ोटो)")
+            : t("Publish text advertisement", "टेक्स्ट विज्ञापन जोड़ें (बिना फ़ोटो)")}
         </Button>
 
         {msg && <p className="form-note">{msg}</p>}
@@ -274,24 +333,61 @@ function AdsAdmin() {
       <div className="ad-grid">
         {ads.data?.map((ad) => (
           <div key={ad.id} className="panel" style={{ padding: "0.75rem" }}>
-            {ad.preview && <img src={ad.preview} alt="" className="ad-thumb" />}
+            {ad.preview && ad.banner_url !== "text" && (
+              <img src={ad.preview} alt="" className="ad-thumb" />
+            )}
+            {ad.banner_url === "text" && (
+              <div
+                style={{
+                  padding: "0.5rem",
+                  background: "hsl(var(--muted) / 0.5)",
+                  borderRadius: "6px",
+                  fontSize: "0.82rem",
+                  fontWeight: 600,
+                  color: "hsl(var(--primary))",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.35rem",
+                }}
+              >
+                <FileText size={14} />
+                {t("Text Ad", "टेक्स्ट विज्ञापन")}
+              </div>
+            )}
             <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
               <strong>{ad.headline || t("Untitled banner", "बिना हेडलाइन")}</strong>
+              {ad.details && <span className="muted small">{ad.details}</span>}
               <span className="muted small">
-                {ad.city_name || "All cities"} · {ad.radius_km} km ·{" "}
-                {ad.target_audience === "both" ? "सभी" : ad.target_audience === "driver" ? "ड्राइवर" : "सवारी"}
+                {ad.target_city || "All cities"} · {ad.target_radius_km} km ·{" "}
+                {ad.target_app === "both"
+                  ? "सभी"
+                  : ad.target_app === "driver"
+                  ? "ड्राइवर"
+                  : "सवारी"}
               </span>
             </div>
 
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", paddingTop: "0.5rem" }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                marginTop: "auto",
+                paddingTop: "0.5rem",
+              }}
+            >
               <Button
                 size="sm"
-                variant={ad.is_active ? "default" : "outline"}
-                onClick={() => void handleToggle(ad.id, ad.is_active)}
+                variant={ad.status === "active" ? "default" : "outline"}
+                onClick={() => void handleToggle(ad.id, ad.status === "active")}
               >
-                {ad.is_active ? t("Active", "चालू") : t("Paused", "रुका")}
+                {ad.status === "active" ? t("Active", "चालू") : t("Paused", "रुका")}
               </Button>
-              <Button size="sm" variant="destructive" onClick={() => void handleDelete(ad.id)}>
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={() => void handleDelete(ad.id, ad.banner_url)}
+              >
                 <Trash2 size={14} />
               </Button>
             </div>
