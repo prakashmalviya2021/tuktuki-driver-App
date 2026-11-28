@@ -132,15 +132,14 @@ function AdsAdmin() {
     void ads.refetch();
   }
 
-  function selectLocation(place: Place) {
+   function selectLocation(place: Place) {
     setF((prev) => ({
       ...prev,
-      city: place.name.split(",")[0] ?? place.name,
-      lat: place.lat.toFixed(5),
-      lng: place.lng.toFixed(5),
+      city: place.label.split(",")[0] ?? place.label,
+      lat: place.pos[0].toFixed(5),
+      lng: place.pos[1].toFixed(5),
     }));
   }
-
   async function locateCity() {
     setLocating(true);
     try {
@@ -175,12 +174,14 @@ function AdsAdmin() {
         </label>
 
         <div className="form-grid">
-          <PlaceInput
+                    <PlaceInput
+            icon={<MapPin size={16} />}
             label={t("City / location (search)", "शहर या स्थान (सर्च करें)")}
             placeholder={t("Type city name...", "शहर का नाम लिखें...")}
+            value={f.city}
+            onText={(val) => setF((prev) => ({ ...prev, city: val }))}
             onSelect={selectLocation}
           />
-
           <label className="field">
             <span>{t("Radius km", "दायरा (किमी)")}</span>
             <input
