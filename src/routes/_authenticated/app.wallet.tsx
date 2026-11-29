@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
 import { Filter, Calendar } from 'lucide-react';
+import { DriverUpiCard } from '@/components/trip-extras';
 
 export const Route = createFileRoute('/_authenticated/app/wallet')({
   head: () => ({
@@ -58,65 +59,73 @@ function WalletPage() {
 
   useEffect(() => {
     const ch = supabase
-      .channel(`wallet-${Math.random().toString(36).slice(2)}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_wallets' }, () =>
-        void qc.invalidateQueries({ queryKey: ['wallet'] }),
-      )
+      .channel('wallet-live')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ledger' }, () => {
+        void qc.invalidateQueries({ queryKey: ['wallet'] });
+      })
       .subscribe();
     return () => {
       void supabase.removeChannel(ch);
     };
   }, [qc]);
 
-  const d = w.data;
-  const dues = d && d.balance < 0 ? -d.balance : 0;
-
-  // फ़िल्टर के अनुसार सफ़र सूची
   const filteredHistory = useMemo(() => {
-    const raw = d?.history ?? [];
+    const list = w.data?.history ?? [];
     const now = new Date();
 
-    return raw.filter((x) => {
-      const tDate = new Date(x.created_at);
+    return list.filter((item) => {
+      const itemDate = new Date(item.created_at);
 
       if (dateFilter === 'today') {
-        const isToday =
-          tDate.getDate() === now.getDate() &&
-          tDate.getMonth() === now.getMonth() &&
-          tDate.getFullYear() === now.getFullYear();
-        if (!isToday) return false;
-      } else if (dateFilter === 'month') {
-        const isThisMonth =
-          tDate.getMonth() === now.getMonth() && tDate.getFullYear() === now.getFullYear();
-        if (!isThisMonth) return false;
-      } else if (dateFilter === 'year') {
-        if (tDate.getFullYear() !== now.getFullYear()) return false;
-      } else if (dateFilter === 'range') {
-        if (startDate) {
-          const s = new Date(startDate);
-          s.setHours(0, 0, 0, 0);
-          if (tDate < s) return false;
-        }
-        if (endDate) {
-          const e = new Date(endDate);
-          e.setHours(23, 59, 59, 999);
-          if (tDate > e) return false;
-        }
+        return (
+          itemDate.getFullYear() === now.getFullYear() &&
+          itemDate.getMonth() === now.getMonth() &&
+          itemDate.getDate() === now.getDate()
+        );
       }
-      return true;
-    });
-  }, [d?.history, dateFilter, startDate, endDate]);
 
-  // चुने गए फ़िल्टर के अनुसार कुल कमाई (Earnings)
-  const totalEarnings = useMemo(() => {
+      if (dateFilter === 'month') {
+        return (
+          itemDate.getFullYear() === now.getFullYear() &&
+          itemDate.getMonth() === now.getMonth()
+        );
+      }
+
+      if (dateFilter === 'year') {
+        return itemDate.getFullYear() === now.getFullYear();
+      }
+
+      if (dateFilter === 'range') {
+        if (!startDate && !endDate) return true;
+        const start = startDate ? new Date(startDate + 'T00:00:00') : new Date(0);
+        const end = endDate ? new Date(endDate + 'T23:59:59') : new Date(8640000000000000);
+        return itemDate >= start && itemDate <= end;
+      }
+
+      return true; // 'all'
+    });
+  }, [w.data?.history, dateFilter, startDate, endDate]);
+
+  const totalFilteredEarnings = useMemo(() => {
     return filteredHistory
-      .filter((x) => x.status === 'completed' && (d?.driver ? x.driver_id === d.id : true))
-      .reduce((sum, x) => sum + Number(x.fare || 0), 0);
-  }, [filteredHistory, d?.driver, d?.id]);
+      .filter((t) => t.status === 'completed')
+      .reduce((sum, item) => sum + Number(item.fare || 0), 0);
+  }, [filteredHistory]);
+
+  const balance = w.data?.balance ?? 0;
+  const greenBalance = balance > 0 ? balance : 0;
+  const redDues = balance < 0 ? Math.abs(balance) : 0;
 
   return (
     <section className="app-page">
       <h1>{t('My Wallet', 'बटुआ')}</h1>
+
+      {/* पेमेंट लेने के लिए ड्राइवर की UPI ID व QR कोड (बैलेंस कार्ड के ऊपर) */}
+      {w.data?.driver && w.data?.id && (
+        <div style={{ marginBottom: '1.25rem' }}>
+          <DriverUpiCard userId={w.data.id} name="Driver Partner" />
+        </div>
+      )}
 
       {/* बैलेंस (हरा) और बकाया (लाल) कार्ड */}
       <div className="wallet-cards" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '1.25rem' }}>
@@ -125,210 +134,212 @@ function WalletPage() {
           style={{
             background: '#047857',
             border: 'none',
-            borderRadius: '16px',
-            padding: '16px',
             color: '#ffffff',
-            boxShadow: '0 4px 12px rgba(4, 120, 87, 0.25)',
+            borderRadius: '12px',
+            padding: '1rem',
+            textAlign: 'center',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
           }}
         >
-          <span style={{ color: '#d1fae5', fontSize: '13px', fontWeight: 600 }}>{t('Balance', 'बैलेंस')}</span>
-          <strong style={{ display: 'block', fontSize: '28px', color: '#ffffff', marginTop: '6px' }}>
-            ₹{d ? Math.max(d.balance, 0).toFixed(2) : '—'}
-          </strong>
+          <div style={{ fontSize: '0.85rem', fontWeight: 500, opacity: 0.9 }}>
+            {t('Balance', 'बैलेंस')}
+          </div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '4px' }}>
+            ₹{greenBalance}
+          </div>
         </div>
 
         <div
           className="stat-card"
           style={{
-            background: '#991b1b',
+            background: '#b91c1c',
             border: 'none',
-            borderRadius: '16px',
-            padding: '16px',
             color: '#ffffff',
-            boxShadow: '0 4px 12px rgba(153, 27, 27, 0.25)',
+            borderRadius: '12px',
+            padding: '1rem',
+            textAlign: 'center',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
           }}
         >
-          <span style={{ color: '#fee2e2', fontSize: '13px', fontWeight: 600 }}>{t('Dues', 'बकाया')}</span>
-          <strong style={{ display: 'block', fontSize: '28px', color: '#ffffff', marginTop: '6px' }}>
-            ₹{dues.toFixed(2)}
-          </strong>
+          <div style={{ fontSize: '0.85rem', fontWeight: 500, opacity: 0.9 }}>
+            {t('Dues', 'बकाया')}
+          </div>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '4px' }}>
+            ₹{redDues}
+          </div>
         </div>
       </div>
 
-      {/* सफ़र इतिहास हेडर + बीच में कुल कमाई + दाएँ तारीख फ़िल्टर */}
+      {/* राइड हिस्ट्री व फ़िल्टर हेडर */}
       <div
         style={{
           display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
           flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
           gap: '8px',
           marginTop: '1.5rem',
           marginBottom: '0.75rem',
         }}
       >
-        {/* बाएँ: शीर्षक और काउंट बैज */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>
-            {t('Ride history', 'सफ़र का इतिहास')}
-          </h2>
-          <span
-            style={{
-              background: '#dcfce7',
-              color: '#15803d',
-              fontWeight: 700,
-              fontSize: '0.82rem',
-              padding: '2px 9px',
-              borderRadius: '9999px',
-              border: '1px solid #86efac',
-            }}
-          >
-            {filteredHistory.length}
-          </span>
-        </div>
+        <h2 style={{ margin: 0, fontSize: '1.15rem' }}>
+          {t('Ride history', 'राइड हिस्ट्री')} ({filteredHistory.length})
+        </h2>
 
-        {/* बीच में: फ़िल्टर अनुसार कुल कमाई */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: '#ecfdf5',
-            border: '1.5px solid #6ee7b7',
-            padding: '5px 12px',
-            borderRadius: '10px',
-            boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-          }}
-        >
-          <span style={{ fontSize: '0.8rem', color: '#065f46', fontWeight: 600 }}>
-            {d?.driver ? t('Earnings', 'कुल कमाई') : t('Total Fare', 'कुल किराया')}:
-          </span>
-          <strong style={{ fontSize: '1.05rem', color: '#047857', fontWeight: 800 }}>
-            ₹{totalEarnings.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </strong>
-        </div>
-
-        {/* दाएँ: तारीख फ़िल्टर ड्रॉपडाउन */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            background: '#ffffff',
-            border: '1.5px solid #0f766e',
-            borderRadius: '9999px',
-            padding: '4px 12px',
-          }}
-        >
-          <Filter size={15} style={{ color: '#0f766e' }} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <Filter size={16} className="text-muted-foreground" />
           <select
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as DateFilterType)}
             style={{
-              border: 'none',
-              background: 'transparent',
-              fontWeight: 600,
-              fontSize: '0.88rem',
-              color: '#0f172a',
-              cursor: 'pointer',
-              outline: 'none',
+              padding: '6px 10px',
+              borderRadius: '8px',
+              border: '1px solid var(--border)',
+              background: 'var(--background)',
+              fontSize: '0.875rem',
+              fontWeight: 500,
             }}
           >
-            <option value="today">Today (Daily)</option>
-            <option value="range">Date to Date</option>
-            <option value="month">This Month</option>
-            <option value="year">This Year</option>
-            <option value="all">All Rides</option>
+            <option value="today">{t('Today', 'आज')}</option>
+            <option value="range">{t('Date to Date', 'तारीख से तारीख')}</option>
+            <option value="month">{t('This Month', 'इस महीने')}</option>
+            <option value="year">{t('This Year', 'इस वर्ष')}</option>
+            <option value="all">{t('All Rides', 'सभी राइड्स')}</option>
           </select>
         </div>
       </div>
 
-      {/* यदि Date to Date चुना है तो तारीख इनपुट */}
+      {/* तारीख से तारीख (Date Range) इनपुट बॉक्सेज़ */}
       {dateFilter === 'range' && (
         <div
+          className="panel"
           style={{
             display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            background: '#f0fdf4',
-            border: '1px solid #bbf7d0',
-            padding: '8px 12px',
-            borderRadius: '10px',
-            marginBottom: '1rem',
             flexWrap: 'wrap',
+            gap: '10px',
+            alignItems: 'center',
+            marginBottom: '1rem',
+            padding: '0.75rem',
           }}
         >
-          <Calendar size={16} style={{ color: '#047857' }} />
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#065f46' }}>
-            {t('From', 'शुरुआत')}:
-          </span>
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-            style={{ padding: '3px 8px', borderRadius: '6px', border: '1px solid #86efac', fontSize: '0.85rem' }}
-          />
-          <span style={{ fontSize: '0.85rem', fontWeight: 600, color: '#065f46' }}>
-            {t('To', 'समाप्ति')}:
-          </span>
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => setEndDate(e.target.value)}
-            style={{ padding: '3px 8px', borderRadius: '6px', border: '1px solid #86efac', fontSize: '0.85rem' }}
-          />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Calendar size={16} className="text-muted-foreground" />
+            <span style={{ fontSize: '0.85rem' }}>{t('From', 'से')}:</span>
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '6px',
+                border: '1px solid var(--border)',
+                fontSize: '0.85rem',
+              }}
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span style={{ fontSize: '0.85rem' }}>{t('To', 'तक')}:</span>
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              style={{
+                padding: '4px 8px',
+                borderRadius: '6px',
+                border: '1px solid var(--border)',
+                fontSize: '0.85rem',
+              }}
+            />
+          </div>
         </div>
       )}
 
-      {/* सफ़र की सूची */}
-      {filteredHistory.length ? (
-        filteredHistory.map((x) => (
-          <div key={x.id} className="list-row">
-            <div>
-              <strong>
-                {x.pickup_address} → {x.drop_address}
-              </strong>
-              <span className="muted">
-                {new Date(x.created_at).toLocaleString()} ·{' '}
-                {x.driver_id === d?.id ? t('As driver', 'ड्राइवर के रूप में') : t('As rider', 'सवारी के रूप में')} ·{' '}
-                {x.vehicle_category} ·{' '}
-                {(
-                  {
-                    completed: t('Completed', 'पूरी'),
-                    cancelled: t('Cancelled', 'रद्द'),
-                    requested: t('Requested', 'अनुरोधित'),
-                    accepted: t('Accepted', 'स्वीकृत'),
-                    in_progress: t('In progress', 'जारी'),
-                  } as Record<string, string>
-                )[x.status] ?? x.status}
-              </span>
-            </div>
-            <b>₹{x.fare}</b>
-          </div>
-        ))
-      ) : (
-        <p className="muted">{t('No rides found for this filter.', 'इस फ़िल्टर में कोई सफ़र नहीं मिला।')}</p>
-      )}
+      {/* चुने हुए समय की कुल कमाई (Total Earnings) */}
+      <div
+        className="panel"
+        style={{
+          background: 'hsl(var(--muted) / 0.5)',
+          padding: '0.75rem 1rem',
+          borderRadius: '8px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '1rem',
+        }}
+      >
+        <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>
+          {t('Total Earnings in selected period', 'चुने हुए समय की कुल कमाई')}:
+        </span>
+        <strong style={{ fontSize: '1.2rem', color: '#047857' }}>
+          ₹{totalFilteredEarnings}
+        </strong>
+      </div>
 
-      {/* लेन-देन इतिहास */}
-      <h2 style={{ marginTop: '1.75rem' }}>{t('Ledger history', 'लेन-देन इतिहास')}</h2>
-      {d?.ledger.length ? (
-        d.ledger.map((l) => (
-          <div key={l.id} className="list-row">
-            <div>
-              <strong>{l.note ?? l.kind}</strong>
-              <span className="muted">
-                {new Date(l.created_at).toLocaleString()}
-                {l.trip_id ? ` · ${t('Trip', 'सवारी')} ${l.trip_id.slice(0, 8)}` : ''}
-              </span>
-            </div>
-            <b className={Number(l.amount) < 0 ? 'neg' : 'pos'}>
-              {Number(l.amount) < 0 ? '-' : '+'}₹{Math.abs(Number(l.amount)).toFixed(2)}
-            </b>
-          </div>
-        ))
+      {/* राइड लिस्ट */}
+      {filteredHistory.length === 0 ? (
+        <p className="muted">{t('No rides found for this period.', 'इस समय में कोई राइड नहीं मिली।')}</p>
       ) : (
-        <p className="muted">{t('No transactions yet.', 'अभी कोई लेन-देन नहीं।')}</p>
+        <div className="history-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {filteredHistory.map((trip) => {
+            const isCompleted = trip.status === 'completed';
+            const isCancelled = trip.status === 'cancelled';
+            return (
+              <div
+                key={trip.id}
+                className="panel"
+                style={{
+                  padding: '0.75rem 1rem',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
+                    <span
+                      style={{
+                        fontSize: '0.75rem',
+                        padding: '2px 6px',
+                        borderRadius: '4px',
+                        fontWeight: 600,
+                        background: isCompleted ? '#dcfce7' : isCancelled ? '#fee2e2' : '#fef3c7',
+                        color: isCompleted ? '#15803d' : isCancelled ? '#b91c1c' : '#b45309',
+                      }}
+                    >
+                      {trip.status}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
+                      {new Date(trip.created_at).toLocaleDateString()} {new Date(trip.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </div>
+
+                  <p
+                    style={{
+                      margin: '2px 0 0',
+                      fontSize: '0.85rem',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    📍 {trip.pickup_address || 'Pickup'} ➔ {trip.drop_address || 'Drop'}
+                  </p>
+                </div>
+
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: isCompleted ? '#047857' : 'inherit' }}>
+                    ₹{trip.fare}
+                  </div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
+                    {trip.payment_mode || 'cash'}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       )}
     </section>
   );
