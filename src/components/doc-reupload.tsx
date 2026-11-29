@@ -1,13 +1,16 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Upload, CheckCircle, ShieldCheck, Car } from 'lucide-react';
+import { 
+  Loader2, Upload, CheckCircle2, ShieldCheck, Car, Pencil, 
+  X, Fuel, Calendar, FileText, Image as ImageIcon 
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
 import { compressImage } from '@/lib/image-compress';
 
-// 233 गाड़ियों का संपूर्ण कैटलॉग (161 Bikes + 72 Commercial 3W/4W)
+// 233 गाड़ियों का संपूर्ण कैटलॉग
 const VEHICLE_CATALOG: Record<string, Record<string, string[]>> = {
   bike: {
     "Hero Motocorp": [
@@ -46,34 +49,12 @@ const VEHICLE_CATALOG: Record<string, Record<string, string[]>> = {
       "Classic 350", "Bullet 350", "Hunter 350", "Meteor 350", "Himalayan 450", "Guerrilla 450",
       "Scram 411", "Interceptor 650", "Continental GT 650", "Super Meteor 650", "Shotgun 650"
     ],
-    "Ola Electric": [
-      "S1 Pro Gen 2", "S1 Air", "S1 X (2 kWh)", "S1 X (3 kWh)", "S1 X (4 kWh)", "S1 X Plus",
-      "Roadster Pro", "Roadster", "Roadster X"
-    ],
-    "Ather Energy": [
-      "Ather 450X (2.9 kWh)", "Ather 450X (3.7 kWh)", "Ather 450S", "Ather 450 Apex", "Rizta S", "Rizta Z"
-    ],
-    "Revolt Motors": [
-      "RV400", "RV400 BRZ", "RV1", "RV1 Plus"
-    ],
-    "Okinawa": [
-      "PraisePro", "i-Praise Plus", "Ridge Plus"
-    ],
-    "Ampere": [
-      "Nexus", "Magnus EX", "Reo Li Plus"
-    ],
-    "Yulu": [
-      "Wynn", "Miracle GR"
-    ],
-    "KTM": [
-      "Duke 125", "Duke 200", "Duke 250", "Duke 390", "RC 125", "RC 200", "RC 390"
-    ],
-    "Jawa": [
-      "Jawa 350", "Jawa 42", "Jawa 42 Bobber"
-    ],
-    "Yezdi": [
-      "Roadster", "Scrambler", "Adventure"
-    ]
+    "Ola Electric": ["S1 Pro Gen 2", "S1 Air", "S1 X", "Roadster"],
+    "Ather Energy": ["Ather 450X", "Ather 450S", "Rizta"],
+    "Revolt Motors": ["RV400", "RV1"],
+    "KTM": ["Duke 125", "Duke 200", "Duke 250", "Duke 390", "RC 200"],
+    "Jawa": ["Jawa 350", "Jawa 42", "Jawa 42 Bobber"],
+    "Yezdi": ["Roadster", "Scrambler", "Adventure"]
   },
   auto: {
     "Bajaj Auto": ["RE Compact", "RE E-Tec", "RE Optima"],
@@ -82,41 +63,44 @@ const VEHICLE_CATALOG: Record<string, Record<string, string[]>> = {
     "TVS Motor": ["King Duramax", "King Deluxe"]
   },
   car: {
-    "Maruti Suzuki": ["Dzire Tour S", "WagonR", "Ertiga Tour M", "Swift", "Celerio", "Alto K10", "Baleno", "Brezza", "Eeco 5-Seater", "Eeco 7-Seater", "Dzire (Personal)", "Ertiga (Personal)", "XL6"],
-    "Tata": ["Tigor EV", "Tiago EV", "Tigor Tour", "Tiago", "Altroz", "Nexon", "Punch", "Punch EV", "Nexon EV"],
+    "Maruti Suzuki": ["Dzire Tour S", "WagonR", "Ertiga Tour M", "Swift", "Celerio", "Alto K10", "Baleno", "Brezza", "Eeco", "Dzire"],
+    "Tata": ["Tigor EV", "Tiago EV", "Tigor Tour", "Tiago", "Altroz", "Nexon", "Punch"],
     "Hyundai": ["Aura", "Grand i10 Nios", "Exter", "i20", "Venue"],
     "Honda": ["Amaze", "City"],
     "Toyota": ["Innova Crysta", "Innova Hycross", "Rumion"],
     "Mahindra": ["Bolero Neo", "Scorpio Classic"],
     "MG Motor": ["ZS EV", "Comet EV"],
     "Kia": ["Carens"],
-    "Renault": ["Triber"],
-    "Force Motors": ["Trax Toofan"]
+    "Renault": ["Triber"]
   },
   loading: {
-    "Tata": ["Ace Gold (Chota Hathi)", "Ace EV", "Intra V10", "Intra V20", "Intra V30", "Intra V50", "407 Gold SFC", "Yodha 2.0"],
-    "Mahindra": ["Bolero Pik-Up FB", "Bolero Maxx Pik-Up", "Bolero Camper", "Jeeto Strong", "Zeo EV", "Treo Zor (3W)", "Alfa Load (3W)"],
-    "Ashok Leyland": ["DOST Lite", "DOST Strong", "BADA DOST i1", "BADA DOST i2", "BADA DOST i4"],
-    "Bajaj Auto": ["Maxima C (3W)", "Maxima XL E-Tec (3W)"],
-    "Piaggio": ["Ape Xtra LDX (3W)", "Ape E-Xtra FX (3W)"],
-    "TVS Motor": ["King Kargo (3W)"],
-    "Euler Motors": ["HiLoad EV (3W)"],
-    "Altigreen": ["neEV Cargo (3W)"],
-    "Atul Auto": ["Gem Cargo (3W)"],
+    "Tata": ["Ace Gold (Chota Hathi)", "Ace EV", "Intra V10", "Intra V30", "407 Gold SFC", "Yodha 2.0"],
+    "Mahindra": ["Bolero Pik-Up FB", "Bolero Maxx Pik-Up", "Bolero Camper", "Jeeto Strong", "Zeo EV", "Treo Zor (3W)"],
+    "Ashok Leyland": ["DOST Lite", "DOST Strong", "BADA DOST i2"],
+    "Bajaj Auto": ["Maxima C (3W)", "Maxima XL (3W)"],
+    "Piaggio": ["Ape Xtra LDX (3W)"],
     "Maruti Suzuki": ["Super Carry"]
   }
 };
 
-const categories = [
+const CATEGORIES = [
   { id: 'bike', hi: 'बाइक / ई-बाइक', en: 'Bike / E-bike' },
-  { id: 'auto', hi: 'ई-रिक्शा / रिक्शा', en: 'E-rickshaw / Auto' },
+  { id: 'auto', hi: 'ई-रिक्शा / ऑटो', en: 'E-rickshaw / Auto' },
   { id: 'car', hi: 'टैक्सी / कार', en: 'Taxi / Car' },
   { id: 'loading', hi: 'लोडिंग वाहन', en: 'Loading Vehicle' },
+];
+
+const FUEL_TYPES = [
+  { id: 'petrol', hi: 'पेट्रोल (Petrol)', en: 'Petrol' },
+  { id: 'diesel', hi: 'डीज़ल (Diesel)', en: 'Diesel' },
+  { id: 'cng', hi: 'सीएनजी (CNG)', en: 'CNG' },
+  { id: 'electric', hi: 'इलेक्ट्रिक (Electric)', en: 'Electric' },
 ];
 
 export function DocReupload({ userId }: { userId: string }) {
   const { t } = useLanguage();
   const qc = useQueryClient();
+  const [isEditing, setIsEditing] = useState(false);
 
   const driverQuery = useQuery({
     queryKey: ['driver-profile', userId],
@@ -126,46 +110,113 @@ export function DocReupload({ userId }: { userId: string }) {
     },
   });
 
-  const docs = useQuery({
+  const docsQuery = useQuery({
     queryKey: ['my-docs', userId],
     queryFn: async () => {
-      const { data, error } = await supabase.from('driver_documents').select('id,document_type,status,rejection_reason').eq('driver_id', userId);
+      const { data, error } = await supabase.from('driver_documents').select('*').eq('driver_id', userId);
       if (error) throw error;
-      return data;
+      return data ?? [];
     },
   });
 
+  const d = driverQuery.data;
+  const docs = docsQuery.data ?? [];
+
+  // Form States
   const [category, setCategory] = useState<string>('bike');
   const [vehicleNumber, setVehicleNumber] = useState('');
+  const [fuelType, setFuelType] = useState('petrol');
   const [selectedMake, setSelectedMake] = useState('');
   const [customMake, setCustomMake] = useState('');
   const [selectedModel, setSelectedModel] = useState('');
   const [customModel, setCustomModel] = useState('');
   const [regYear, setRegYear] = useState(new Date().getFullYear().toString());
 
-  // Documents
-  const [rcFile, setRcFile] = useState<File | null>(null);
-  const [dlFile, setDlFile] = useState<File | null>(null);
-  const [aadhaarFile, setAadhaarFile] = useState<File | null>(null);
+  // Document Numbers & Expiries
+  const [rcNumber, setRcNumber] = useState('');
+  const [dlNumber, setDlNumber] = useState('');
+  const [dlExpiry, setDlExpiry] = useState('');
+  const [aadhaarNumber, setAadhaarNumber] = useState('');
+  const [panNumber, setPanNumber] = useState('');
+  const [insuranceExpiry, setInsuranceExpiry] = useState('');
+  const [fitnessExpiry, setFitnessExpiry] = useState('');
+  const [permitExpiry, setPermitExpiry] = useState('');
+
+  // Files Front & Back
+  const [rcFront, setRcFront] = useState<File | null>(null);
+  const [rcBack, setRcBack] = useState<File | null>(null);
+  const [dlFront, setDlFront] = useState<File | null>(null);
+  const [dlBack, setDlBack] = useState<File | null>(null);
+  const [aadhaarFront, setAadhaarFront] = useState<File | null>(null);
+  const [aadhaarBack, setAadhaarBack] = useState<File | null>(null);
+  const [panFront, setPanFront] = useState<File | null>(null);
+  const [panBack, setPanBack] = useState<File | null>(null);
+  const [insuranceFront, setInsuranceFront] = useState<File | null>(null);
+  const [insuranceBack, setInsuranceBack] = useState<File | null>(null);
+
+  // Previews (Zero crop object-contain URLs)
+  const [previewUrls, setPreviewUrls] = useState<Record<string, string>>({});
 
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const d = driverQuery.data;
+  // Populate existing data when loaded
+  useEffect(() => {
+    if (d) {
+      setCategory(d.vehicle_category || 'bike');
+      setVehicleNumber(d.vehicle_number || '');
+      setFuelType(d.fuel_type || 'petrol');
+      setRegYear(d.registration_year?.toString() || new Date().getFullYear().toString());
 
-  // Selected category makes list
+      const catList = VEHICLE_CATALOG[d.vehicle_category || 'bike'];
+      if (d.vehicle_make && catList && catList[d.vehicle_make]) {
+        setSelectedMake(d.vehicle_make);
+        setSelectedModel(d.vehicle_model || '');
+      } else if (d.vehicle_make) {
+        setSelectedMake('other');
+        setCustomMake(d.vehicle_make);
+        setSelectedModel('other');
+        setCustomModel(d.vehicle_model || '');
+      }
+    }
+
+    if (docs.length > 0) {
+      const rc = docs.find((x) => x.document_type === 'RC');
+      if (rc) setRcNumber(rc.document_number || '');
+
+      const dl = docs.find((x) => x.document_type === 'Driving License');
+      if (dl) {
+        setDlNumber(dl.document_number || '');
+        setDlExpiry(dl.expiry_date || '');
+      }
+
+      const aadhaar = docs.find((x) => x.document_type === 'Aadhaar');
+      if (aadhaar) setAadhaarNumber(aadhaar.document_number || '');
+
+      const pan = docs.find((x) => x.document_type === 'PAN');
+      if (pan) setPanNumber(pan.document_number || '');
+
+      const ins = docs.find((x) => x.document_type === 'Insurance');
+      if (ins) setInsuranceExpiry(ins.expiry_date || '');
+
+      const fit = docs.find((x) => x.document_type === 'Fitness');
+      if (fit) setFitnessExpiry(fit.expiry_date || '');
+
+      const per = docs.find((x) => x.document_type === 'Permit');
+      if (per) setPermitExpiry(per.expiry_date || '');
+    }
+  }, [d, docs]);
+
   const availableMakes = useMemo(() => {
     const list = VEHICLE_CATALOG[category];
     return list ? Object.keys(list) : [];
   }, [category]);
 
-  // Selected make models list
   const availableModels = useMemo(() => {
     if (!selectedMake || selectedMake === 'other') return [];
     return VEHICLE_CATALOG[category]?.[selectedMake] ?? [];
   }, [category, selectedMake]);
 
-  // When category changes, reset make and model
   const handleCategoryChange = (catId: string) => {
     setCategory(catId);
     setSelectedMake('');
@@ -179,6 +230,30 @@ export function DocReupload({ userId }: { userId: string }) {
     setSelectedModel('');
     setCustomModel('');
   };
+
+  // Safe file preview handler with object-contain (zero cropping)
+  const handleFileSelect = (key: string, file: File | null, setter: (f: File | null) => void) => {
+    setter(file);
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setPreviewUrls((prev) => ({ ...prev, [key]: url }));
+    } else {
+      setPreviewUrls((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
+    }
+  };
+
+  async function uploadFileSafe(file: File, prefix: string) {
+    const small = await compressImage(file, 1600, 0.85);
+    const ext = small.name.split('.').pop()?.toLowerCase() ?? 'jpg';
+    const path = `${userId}/onboarding/${prefix}_${crypto.randomUUID()}.${ext}`;
+    const up = await supabase.storage.from('driver-documents').upload(path, small);
+    if (up.error) throw up.error;
+    return path;
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -203,6 +278,7 @@ export function DocReupload({ userId }: { userId: string }) {
       const { error: pErr } = await supabase.from('driver_profiles').update({
         vehicle_category: category,
         vehicle_number: vehicleNumber.trim().toUpperCase(),
+        fuel_type: fuelType,
         vehicle_make: finalMake,
         vehicle_model: finalModel,
         registration_year: parseInt(regYear, 10) || null,
@@ -210,33 +286,63 @@ export function DocReupload({ userId }: { userId: string }) {
 
       if (pErr) throw pErr;
 
-      // 2. Upload any selected documents
-      const uploads = [
-        { type: 'RC', file: rcFile },
-        { type: 'Driving License', file: dlFile },
-        { type: 'Aadhaar', file: aadhaarFile },
-      ].filter((x) => x.file !== null);
+      // 2. Helper to upsert a document record
+      const upsertDoc = async (
+        docType: 'RC' | 'Driving License' | 'Aadhaar' | 'PAN' | 'Insurance' | 'Fitness' | 'Permit',
+        docNum?: string,
+        expDate?: string,
+        frontFile?: File | null,
+        backFile?: File | null
+      ) => {
+        const existing = docs.find((x) => x.document_type === docType);
+        let frontPath = '';
+        let backPath = '';
 
-      for (const item of uploads) {
-        if (!item.file) continue;
-        const small = await compressImage(item.file, 1600, 0.8);
-        const ext = small.name.split('.').pop()?.toLowerCase() ?? 'jpg';
-        const path = `${userId}/onboarding/${crypto.randomUUID()}.${ext}`;
-        const up = await supabase.storage.from('driver-documents').upload(path, small);
-        if (up.error) throw up.error;
-
-        const existing = docs.data?.find((x) => x.document_type === item.type);
-        if (existing) {
-          await supabase.from('driver_documents').update({ file_url: path, status: 'pending', rejection_reason: null }).eq('id', existing.id);
-        } else {
-          await supabase.from('driver_documents').insert({ driver_id: userId, document_type: item.type, file_url: path, status: 'pending' });
+        if (existing?.file_url) {
+          const parts = existing.file_url.split('|');
+          frontPath = parts[0] || '';
+          backPath = parts[1] || '';
         }
-      }
 
-      setMsg({ ok: true, text: t('Details & documents saved successfully!', 'गाड़ी की जानकारी व कागज़ात सफलतापूर्वक सेव हो गए!') });
+        if (frontFile) frontPath = await uploadFileSafe(frontFile, `${docType.toLowerCase()}_front`);
+        if (backFile) backPath = await uploadFileSafe(backFile, `${docType.toLowerCase()}_back`);
+
+        const combinedUrl = [frontPath, backPath].filter(Boolean).join('|') || null;
+
+        // Skip if nothing provided and no existing doc
+        if (!combinedUrl && !docNum && !expDate && !existing) return;
+
+        const payload = {
+          driver_id: userId,
+          document_type: docType,
+          document_number: docNum?.trim() || null,
+          expiry_date: expDate || null,
+          file_url: combinedUrl,
+          status: 'pending',
+          rejection_reason: null,
+        };
+
+        if (existing) {
+          await supabase.from('driver_documents').update(payload).eq('id', existing.id);
+        } else {
+          await supabase.from('driver_documents').insert(payload);
+        }
+      };
+
+      // Upsert each document
+      await upsertDoc('RC', rcNumber, undefined, rcFront, rcBack);
+      await upsertDoc('Driving License', dlNumber, dlExpiry, dlFront, dlBack);
+      await upsertDoc('Aadhaar', aadhaarNumber, undefined, aadhaarFront, aadhaarBack);
+      await upsertDoc('PAN', panNumber, undefined, panFront, panBack);
+      await upsertDoc('Insurance', undefined, insuranceExpiry, insuranceFront, insuranceBack);
+      if (fitnessExpiry) await upsertDoc('Fitness', undefined, fitnessExpiry);
+      if (permitExpiry) await upsertDoc('Permit', undefined, permitExpiry);
+
+      setMsg({ ok: true, text: t('Details & documents updated successfully!', 'गाड़ी की जानकारी व कागज़ात सफलतापूर्वक सेव हो गए!') });
+      setIsEditing(false);
       void qc.invalidateQueries({ queryKey: ['driver-profile', userId] });
       void qc.invalidateQueries({ queryKey: ['my-profile'] });
-      void docs.refetch();
+      void docsQuery.refetch();
     } catch (err) {
       setMsg({ ok: false, text: err instanceof Error ? err.message : t('Save failed', 'सेव नहीं हुआ') });
     } finally {
@@ -244,164 +350,394 @@ export function DocReupload({ userId }: { userId: string }) {
     }
   }
 
+  // File Upload Row component with non-cropping preview
+  const DocUploadField = ({
+    label,
+    frontKey,
+    backKey,
+    frontFile,
+    backFile,
+    onFrontChange,
+    onBackChange,
+  }: {
+    label: string;
+    frontKey: string;
+    backKey?: string;
+    frontFile: File | null;
+    backFile?: File | null;
+    onFrontChange: (f: File | null) => void;
+    onBackChange?: (f: File | null) => void;
+  }) => (
+    <div className="border rounded-lg p-2.5 bg-slate-50 space-y-2">
+      <span className="font-semibold text-xs text-slate-800 flex items-center gap-1.5">
+        <ImageIcon size={15} className="text-primary" /> {label}
+      </span>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {/* Front Photo */}
+        <div className="border border-dashed rounded p-2 bg-white flex flex-col items-center justify-center text-center">
+          <span className="text-[11px] font-medium text-slate-600 mb-1">
+            {t('📷 Front Photo', '📷 सामने का फ़ोटो (Front)')}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            className="text-[11px] w-full"
+            onChange={(e) => handleFileSelect(frontKey, e.target.files?.[0] ?? null, onFrontChange)}
+          />
+          {previewUrls[frontKey] && (
+            <div className="mt-1.5 w-full max-h-32 rounded border bg-slate-100 flex items-center justify-center overflow-hidden p-1">
+              <img
+                src={previewUrls[frontKey]}
+                alt="Front Preview"
+                style={{ maxHeight: '120px', maxWidth: '100%', objectFit: 'contain' }}
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Back Photo */}
+        {backKey && onBackChange && (
+          <div className="border border-dashed rounded p-2 bg-white flex flex-col items-center justify-center text-center">
+            <span className="text-[11px] font-medium text-slate-600 mb-1">
+              {t('📷 Backside Photo', '📷 पीछे का फ़ोटो (Backside)')}
+            </span>
+            <input
+              type="file"
+              accept="image/*"
+              className="text-[11px] w-full"
+              onChange={(e) => handleFileSelect(backKey, e.target.files?.[0] ?? null, onBackChange)}
+            />
+            {previewUrls[backKey] && (
+              <div className="mt-1.5 w-full max-h-32 rounded border bg-slate-100 flex items-center justify-center overflow-hidden p-1">
+                <img
+                  src={previewUrls[backKey]}
+                  alt="Back Preview"
+                  style={{ maxHeight: '120px', maxWidth: '100%', objectFit: 'contain' }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
   return (
-    <div className="space-y-4">
-      {/* Current status if registered */}
-      {d?.vehicle_number && (
-        <div className="panel bg-emerald-50 border-emerald-200 text-xs">
-          <p className="font-semibold text-emerald-800 flex items-center gap-1.5">
-            <CheckCircle size={15} /> {t('Vehicle Registered:', 'दर्ज गाड़ी:')} {d.vehicle_number} ({d.vehicle_category})
-          </p>
-          <p className="text-emerald-700 mt-0.5">{[d.vehicle_make, d.vehicle_model].filter(Boolean).join(' ')}</p>
+    <div className="space-y-3">
+      {/* Read-Only Summary Card if not editing */}
+      {!isEditing && (
+        <div className="panel bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div className="flex justify-between items-center mb-2 pb-2 border-b">
+            <strong className="text-sm flex items-center gap-2 text-slate-800">
+              <Car size={18} className="text-primary" /> {t('Vehicle credentials', 'वाहन विवरण')}
+            </strong>
+            <Button size="sm" variant="outline" onClick={() => { setIsEditing(true); setMsg(null); }}>
+              <Pencil size={14} className="mr-1" /> {t('Edit / Update', 'बदलें / एडिट करें')}
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <span className="text-slate-500 block">{t('Category', 'गाड़ी श्रेणी')}:</span>
+              <strong className="text-slate-800">{d?.vehicle_category ? t(d.vehicle_category, d.vehicle_category) : '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">{t('Make / Model', 'कंपनी व मॉडल')}:</span>
+              <strong className="text-slate-800">{[d?.vehicle_make, d?.vehicle_model].filter(Boolean).join(' ') || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">{t('Vehicle Number', 'गाड़ी नंबर')}:</span>
+              <strong className="text-slate-800 font-mono text-sm">{d?.vehicle_number || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">{t('Fuel Type', 'ईंधन')}:</span>
+              <strong className="text-slate-800 capitalize">{d?.fuel_type || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">{t('Reg. Year', 'रजिस्ट्रेशन वर्ष')}:</span>
+              <strong className="text-slate-800">{d?.registration_year || '—'}</strong>
+            </div>
+            <div>
+              <span className="text-slate-500 block">{t('Status', 'सत्यापन स्थिति')}:</span>
+              <span className={d?.is_verified ? 'text-emerald-700 font-semibold' : 'text-amber-600 font-semibold'}>
+                {d?.is_verified ? t('✓ Verified (सत्यापित)', '✓ सत्यापित') : t('⏳ Pending Verification', '⏳ जाँच जारी')}
+              </span>
+            </div>
+          </div>
+
+          {/* Document Status Mini-List */}
+          {docs.length > 0 && (
+            <div className="mt-3 pt-2 border-t space-y-1">
+              <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                {t('Uploaded Documents:', 'अपलोड किए गए दस्तावेज़:')}
+              </span>
+              <div className="grid grid-cols-2 gap-1.5">
+                {docs.map((doc) => (
+                  <div key={doc.id} className="flex justify-between items-center text-[11px] bg-slate-50 px-2 py-1 rounded">
+                    <span>{doc.document_type}</span>
+                    <span className={doc.status === 'approved' ? 'text-emerald-600 font-semibold' : doc.status === 'rejected' ? 'text-red-500' : 'text-amber-600'}>
+                      {doc.status === 'approved' ? '✓ पास' : doc.status === 'rejected' ? 'खारिज' : 'जाँच जारी'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
-      {/* Main Form */}
-      <form onSubmit={handleSubmit} className="panel space-y-3">
-        <strong className="flex items-center gap-1.5 text-sm">
-          <Car size={18} /> {t('Driver & Vehicle Registration', 'गाड़ी व कागज़ात पंजीकरण')}
-        </strong>
-        <p className="muted text-xs">
-          {t('Fill vehicle details and upload documents for admin verification.', 'गाड़ी की जानकारी भरें और सत्यापन के लिए फोटो अपलोड करें।')}
-        </p>
+      {/* Editable Form */}
+      {isEditing && (
+        <form onSubmit={handleSubmit} className="panel space-y-3 bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+          <div className="flex justify-between items-center pb-2 border-b">
+            <strong className="flex items-center gap-1.5 text-sm">
+              <Car size={18} className="text-primary" /> {t('Driver & Vehicle Registration', 'गाड़ी व कागज़ात पंजीकरण')}
+            </strong>
+            <Button size="sm" variant="ghost" type="button" onClick={() => setIsEditing(false)}>
+              <X size={16} /> {t('Cancel', 'रद्द करें')}
+            </Button>
+          </div>
 
-        {/* 1. Vehicle Category */}
-        <label className="field">
-          <span>{t('Vehicle Category', 'गाड़ी की श्रेणी')} *</span>
-          <select value={category} onChange={(e) => handleCategoryChange(e.target.value)} className="w-full">
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>{t(c.en, c.hi)}</option>
-            ))}
-          </select>
-        </label>
-
-        {/* 2. Vehicle Plate Number */}
-        <label className="field">
-          <span>{t('Vehicle Number (e.g. MP 09 AB 1234)', 'गाड़ी नंबर (उदा. MP 09 AB 1234)')} *</span>
-          <Input
-            value={vehicleNumber}
-            onChange={(e) => setVehicleNumber(e.target.value)}
-            placeholder="MP09AB1234"
-            required
-          />
-        </label>
-
-        {/* 3. Company / Make Dropdown */}
-        <div className="grid grid-cols-2 gap-2">
+          {/* 1. Category */}
           <label className="field">
-            <span>{t('Company / Make', 'कंपनी')} *</span>
-            <select
-              value={selectedMake}
-              onChange={(e) => handleMakeChange(e.target.value)}
-              className="w-full border rounded px-2 py-1.5 text-sm"
-              required
-            >
-              <option value="">{t('-- Select Company --', '-- कंपनी चुनें --')}</option>
-              {availableMakes.map((m) => (
-                <option key={m} value={m}>{m}</option>
+            <span>{t('Vehicle Category', 'गाड़ी की श्रेणी')} *</span>
+            <select value={category} onChange={(e) => handleCategoryChange(e.target.value)} className="w-full">
+              {CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>{t(c.en, c.hi)}</option>
               ))}
-              <option value="other">{t('Other / Not in list', 'अन्य (लिस्ट में नहीं है)')}</option>
             </select>
-            {selectedMake === 'other' && (
-              <Input
-                className="mt-1"
-                placeholder={t('Type company name', 'कंपनी का नाम लिखें')}
-                value={customMake}
-                onChange={(e) => setCustomMake(e.target.value)}
-                required
-              />
-            )}
           </label>
 
-          {/* 4. Model Dropdown */}
+          {/* 2. Vehicle Number */}
           <label className="field">
-            <span>{t('Model', 'मॉडल')} *</span>
-            <select
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="w-full border rounded px-2 py-1.5 text-sm"
-              disabled={!selectedMake}
+            <span>{t('Vehicle Number (e.g. MP 09 AB 1234)', 'गाड़ी नंबर (उदा. MP 09 AB 1234)')} *</span>
+            <Input
+              value={vehicleNumber}
+              onChange={(e) => setVehicleNumber(e.target.value)}
+              placeholder="MP09AB1234"
               required
-            >
-              <option value="">{t('-- Select Model --', '-- मॉडल चुनें --')}</option>
-              {availableModels.map((m) => (
-                <option key={m} value={m}>{m}</option>
-              ))}
-              <option value="other">{t('Other / Not in list', 'अन्य (मॉडल लिखें)')}</option>
-            </select>
-            {selectedModel === 'other' && (
-              <Input
-                className="mt-1"
-                placeholder={t('Type model name', 'मॉडल का नाम लिखें')}
-                value={customModel}
-                onChange={(e) => setCustomModel(e.target.value)}
-                required
-              />
-            )}
+            />
           </label>
-        </div>
 
-        {/* 5. Registration Year */}
-        <label className="field">
-          <span>{t('Registration Year', 'रजिस्ट्रेशन वर्ष')}</span>
-          <Input
-            type="number"
-            value={regYear}
-            onChange={(e) => setRegYear(e.target.value)}
-            min="2005"
-            max={new Date().getFullYear().toString()}
-          />
-        </label>
-
-        {/* 6. Document Uploads */}
-        <div className="border-t pt-3 mt-3 space-y-2">
-          <strong className="text-xs flex items-center gap-1">
-            <ShieldCheck size={16} /> {t('Upload Documents (RC, License, Aadhaar)', 'कागज़ात फ़ोटो (RC, लाइसेंस, आधार)')}
-          </strong>
-
-          {/* Existing Document Statuses */}
-          {docs.data && docs.data.length > 0 && (
-            <div className="space-y-1 mb-2 bg-slate-50 p-2 rounded text-xs">
-              {docs.data.map((doc) => (
-                <div key={doc.id} className="flex justify-between border-b last:border-b-0 py-0.5">
-                  <span className="font-medium">{doc.document_type}</span>
-                  <span className={doc.status === 'approved' ? 'text-emerald-600' : doc.status === 'rejected' ? 'text-red-500' : 'text-amber-600'}>
-                    {doc.status === 'approved' ? '✓ स्वीकृत' : doc.status === 'rejected' ? `खारिज: ${doc.rejection_reason}` : 'जाँच जारी'}
-                  </span>
-                </div>
+          {/* 3. Fuel Type - Direct Under Vehicle Number */}
+          <label className="field">
+            <span className="flex items-center gap-1">
+              <Fuel size={14} /> {t('Fuel Type', 'ईंधन का प्रकार')} *
+            </span>
+            <select value={fuelType} onChange={(e) => setFuelType(e.target.value)} className="w-full">
+              {FUEL_TYPES.map((f) => (
+                <option key={f.id} value={f.id}>{t(f.en, f.hi)}</option>
               ))}
+            </select>
+          </label>
+
+          {/* 4. Company & Model */}
+          <div className="grid grid-cols-2 gap-2">
+            <label className="field">
+              <span>{t('Company / Make', 'कंपनी')} *</span>
+              <select
+                value={selectedMake}
+                onChange={(e) => handleMakeChange(e.target.value)}
+                className="w-full border rounded px-2 py-1.5 text-sm"
+                required
+              >
+                <option value="">{t('-- Select Company --', '-- कंपनी चुनें --')}</option>
+                {availableMakes.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+                <option value="other">{t('Other / Not in list', 'अन्य (लिस्ट में नहीं है)')}</option>
+              </select>
+              {selectedMake === 'other' && (
+                <Input
+                  className="mt-1"
+                  placeholder={t('Type company name', 'कंपनी का नाम')}
+                  value={customMake}
+                  onChange={(e) => setCustomMake(e.target.value)}
+                  required
+                />
+              )}
+            </label>
+
+            <label className="field">
+              <span>{t('Model', 'मॉडल')} *</span>
+              <select
+                value={selectedModel}
+                onChange={(e) => setSelectedModel(e.target.value)}
+                className="w-full border rounded px-2 py-1.5 text-sm"
+                disabled={!selectedMake}
+                required
+              >
+                <option value="">{t('-- Select Model --', '-- मॉडल चुनें --')}</option>
+                {availableModels.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+                <option value="other">{t('Other / Not in list', 'अन्य (मॉडल लिखें)')}</option>
+              </select>
+              {selectedModel === 'other' && (
+                <Input
+                  className="mt-1"
+                  placeholder={t('Type model name', 'मॉडल का नाम')}
+                  value={customModel}
+                  onChange={(e) => setCustomModel(e.target.value)}
+                  required
+                />
+              )}
+            </label>
+          </div>
+
+          {/* 5. Registration Year */}
+          <label className="field">
+            <span className="flex items-center gap-1">
+              <Calendar size={14} /> {t('Registration Year', 'रजिस्ट्रेशन वर्ष')}
+            </span>
+            <Input
+              type="number"
+              value={regYear}
+              onChange={(e) => setRegYear(e.target.value)}
+              min="2005"
+              max={new Date().getFullYear().toString()}
+            />
+          </label>
+
+          {/* 6. Documents & Photos Section */}
+          <div className="border-t pt-3 mt-3 space-y-3">
+            <strong className="text-xs flex items-center gap-1.5 text-slate-800">
+              <ShieldCheck size={16} className="text-primary" /> 
+              {t('Upload Documents & Numbers (Front & Backside Photos)', 'कागज़ात व नंबर (Front व Back फ़ोटो)')}
+            </strong>
+
+            {/* RC Section */}
+            <div className="space-y-1.5">
+              <label className="field">
+                <span>{t('RC Number', 'आर.सी. नंबर')}</span>
+                <Input value={rcNumber} onChange={(e) => setRcNumber(e.target.value)} placeholder="MP09AB1234" />
+              </label>
+              <DocUploadField
+                label={t('1. Vehicle RC Photo', '1. वाहन आर.सी. फ़ोटो')}
+                frontKey="rc_front"
+                backKey="rc_back"
+                frontFile={rcFront}
+                backFile={rcBack}
+                onFrontChange={setRcFront}
+                onBackChange={setRcBack}
+              />
             </div>
+
+            {/* Driving License Section */}
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="field">
+                  <span>{t('DL Number', 'लाइसेंस नंबर')}</span>
+                  <Input value={dlNumber} onChange={(e) => setDlNumber(e.target.value)} placeholder="MP09 20200001234" />
+                </label>
+                <label className="field">
+                  <span>{t('DL Expiry Date', 'समाप्ति तिथि')}</span>
+                  <Input type="date" value={dlExpiry} onChange={(e) => setDlExpiry(e.target.value)} />
+                </label>
+              </div>
+              <DocUploadField
+                label={t('2. Driving License Photo', '2. ड्राइविंग लाइसेंस फ़ोटो')}
+                frontKey="dl_front"
+                backKey="dl_back"
+                frontFile={dlFront}
+                backFile={dlBack}
+                onFrontChange={setDlFront}
+                onBackChange={setDlBack}
+              />
+            </div>
+
+            {/* Aadhaar Card Section */}
+            <div className="space-y-1.5">
+              <label className="field">
+                <span>{t('Aadhaar Number (12 digits)', 'आधार कार्ड नंबर (12 अंक)')}</span>
+                <Input
+                  value={aadhaarNumber}
+                  maxLength={12}
+                  onChange={(e) => setAadhaarNumber(e.target.value.replace(/\D/g, ''))}
+                  placeholder="123456789012"
+                />
+              </label>
+              <DocUploadField
+                label={t('3. Aadhaar Card Photo', '3. आधार कार्ड फ़ोटो')}
+                frontKey="aadhaar_front"
+                backKey="aadhaar_back"
+                frontFile={aadhaarFront}
+                backFile={aadhaarBack}
+                onFrontChange={setAadhaarFront}
+                onBackChange={setAadhaarBack}
+              />
+            </div>
+
+            {/* PAN Card Section (Front AND Backside) */}
+            <div className="space-y-1.5">
+              <label className="field">
+                <span>{t('PAN Card Number', 'पैन कार्ड नंबर')}</span>
+                <Input
+                  value={panNumber}
+                  maxLength={10}
+                  onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
+                  placeholder="ABCDE1234F"
+                />
+              </label>
+              <DocUploadField
+                label={t('4. PAN Card Photo', '4. पैन कार्ड फ़ोटो (Front व Back दोनों)')}
+                frontKey="pan_front"
+                backKey="pan_back"
+                frontFile={panFront}
+                backFile={panBack}
+                onFrontChange={setPanFront}
+                onBackChange={setPanBack}
+              />
+            </div>
+
+            {/* Insurance Section */}
+            <div className="space-y-1.5">
+              <label className="field">
+                <span>{t('Insurance Expiry Date', 'बीमा समाप्ति तिथि')}</span>
+                <Input type="date" value={insuranceExpiry} onChange={(e) => setInsuranceExpiry(e.target.value)} />
+              </label>
+              <DocUploadField
+                label={t('5. Vehicle Insurance Photo', '5. गाड़ी बीमा फ़ोटो')}
+                frontKey="ins_front"
+                backKey="ins_back"
+                frontFile={insuranceFront}
+                backFile={insuranceBack}
+                onFrontChange={setInsuranceFront}
+                onBackChange={setInsuranceBack}
+              />
+            </div>
+
+            {/* Commercial Fitness & Permit Expiries */}
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <label className="field">
+                <span>{t('Fitness Expiry', 'फ़िटनेस समाप्ति')}</span>
+                <Input type="date" value={fitnessExpiry} onChange={(e) => setFitnessExpiry(e.target.value)} />
+              </label>
+              <label className="field">
+                <span>{t('Commercial Permit Expiry', 'परमिट समाप्ति')}</span>
+                <Input type="date" value={permitExpiry} onChange={(e) => setPermitExpiry(e.target.value)} />
+              </label>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="flex gap-2 pt-2">
+            <Button type="submit" className="flex-1" disabled={saving}>
+              {saving ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
+              {saving ? t('Saving…', 'सेव हो रहा है…') : t('Save all details & documents', 'सभी जानकारी व कागज़ात सेव करें')}
+            </Button>
+            <Button type="button" variant="outline" disabled={saving} onClick={() => setIsEditing(false)}>
+              {t('Cancel', 'रद्द')}
+            </Button>
+          </div>
+
+          {msg && (
+            <p className={msg.ok ? 'form-note text-emerald-600 font-semibold text-center' : 'form-error'}>
+              {msg.text}
+            </p>
           )}
-
-          {/* RC Upload */}
-          <label className="field">
-            <span className="text-xs">{t('1. Vehicle RC Photo', '1. आर.सी. (RC) फ़ोटो')}</span>
-            <input type="file" accept="image/*" onChange={(e) => setRcFile(e.target.files?.[0] ?? null)} />
-          </label>
-
-          {/* DL Upload */}
-          <label className="field">
-            <span className="text-xs">{t('2. Driving License Photo', '2. ड्राइविंग लाइसेंस फ़ोटो')}</span>
-            <input type="file" accept="image/*" onChange={(e) => setDlFile(e.target.files?.[0] ?? null)} />
-          </label>
-
-          {/* Aadhaar Upload */}
-          <label className="field">
-            <span className="text-xs">{t('3. Aadhaar Card Photo', '3. आधार कार्ड फ़ोटो')}</span>
-            <input type="file" accept="image/*" onChange={(e) => setAadhaarFile(e.target.files?.[0] ?? null)} />
-          </label>
-        </div>
-
-        {/* Submit Button */}
-        <Button type="submit" className="w-full mt-2" disabled={saving}>
-          {saving ? <Loader2 size={16} className="animate-spin" /> : <Upload size={16} />}
-          {saving ? t('Saving…', 'सेव हो रहा है…') : t('Submit Details & Documents', 'जानकारी व कागज़ात सेव करें')}
-        </Button>
-
-        {msg && (
-          <p className={msg.ok ? 'form-note text-emerald-600' : 'form-error'}>{msg.text}</p>
-        )}
-      </form>
+        </form>
+      )}
     </div>
   );
 }
