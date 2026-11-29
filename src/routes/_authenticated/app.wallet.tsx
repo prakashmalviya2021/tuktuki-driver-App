@@ -1,10 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useState, useMemo } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
-import { addChangeToRiderWallet } from '@/lib/wallet.functions';
 import { Filter, Calendar } from 'lucide-react';
 
 export const Route = createFileRoute('/_authenticated/app/wallet')({
@@ -31,10 +29,6 @@ function WalletPage() {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
-  const [trip, setTrip] = useState('');
-  const [amt, setAmt] = useState('');
-  const [msg, setMsg] = useState('');
-
   const w = useQuery({
     queryKey: ['wallet'],
     queryFn: async () => {
@@ -58,7 +52,6 @@ function WalletPage() {
         balance: Number(wal.data?.balance ?? 0),
         ledger: led.data ?? [],
         driver: !!roles.data?.some((r) => r.role === 'driver'),
-        trips: all.filter((x) => x.driver_id === id && x.payment_mode === 'cash' && x.status === 'completed'),
       };
     },
   });
@@ -74,18 +67,6 @@ function WalletPage() {
       void supabase.removeChannel(ch);
     };
   }, [qc]);
-
-  async function adjust() {
-    setMsg('');
-    try {
-      await addChangeToRiderWallet({ data: { tripId: trip, amount: Number(amt) } });
-      setMsg(t('Change added to rider wallet.', 'छुट्टे पैसे वॉलेट में डाल दिए।'));
-      setAmt('');
-      void qc.invalidateQueries({ queryKey: ['wallet'] });
-    } catch (e) {
-      setMsg(e instanceof Error ? e.message : 'Failed');
-    }
-  }
 
   const d = w.data;
   const dues = d && d.balance < 0 ? -d.balance : 0;
@@ -137,7 +118,7 @@ function WalletPage() {
     <section className="app-page">
       <h1>{t('My Wallet', 'बटुआ')}</h1>
 
-      {/* Photo 2 जैसे रंगीन कार्ड: बैलेंस (गहरा हरा) और बकाया (गहरा लाल) */}
+      {/* बैलेंस (हरा) और बकाया (लाल) कार्ड */}
       <div className="wallet-cards" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '1.25rem' }}>
         <div
           className="stat-card"
@@ -174,39 +155,7 @@ function WalletPage() {
         </div>
       </div>
 
-      {/* ड्राइवर के लिए: छुट्टे पैसे वॉलेट में डालें */}
-      {d?.driver && (
-        <div className="panel" style={{ marginBottom: '1.5rem' }}>
-          <h2>{t('Add Change to Rider Wallet', 'छुट्टे पैसे वॉलेट में डालें')}</h2>
-          <label className="field">
-            <span>{t('Cash trip', 'नकद सवारी')}</span>
-            <select value={trip} onChange={(e) => setTrip(e.target.value)}>
-              <option value="">{t('Select trip', 'सवारी चुनें')}</option>
-              {d.trips.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.pickup_address} → {x.drop_address} · ₹{x.fare}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>{t('Amount (₹, max 500)', 'राशि (₹, अधिकतम 500)')}</span>
-            <input
-              type="number"
-              min={1}
-              max={500}
-              value={amt}
-              onChange={(e) => setAmt(e.target.value)}
-            />
-          </label>
-          <Button disabled={!trip || !(Number(amt) > 0)} onClick={adjust}>
-            {t('Add to wallet', 'वॉलेट में डालें')}
-          </Button>
-          {msg && <p role="status" className="form-note">{msg}</p>}
-        </div>
-      )}
-
-      {/* सफ़र इतिहास हेडर: Photo 3 व Photo 4 अनुसार + बीच में फ़िल्टर अनुसार कमाई */}
+      {/* सफ़र इतिहास हेडर + बीच में कुल कमाई + दाएँ तारीख फ़िल्टर */}
       <div
         style={{
           display: 'flex',
@@ -218,7 +167,7 @@ function WalletPage() {
           marginBottom: '0.75rem',
         }}
       >
-        {/* बाएँ: शीर्षक और काउंट बैज (Photo 3) */}
+        {/* बाएँ: शीर्षक और काउंट बैज */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <h2 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 700 }}>
             {t('Ride history', 'सफ़र का इतिहास')}
@@ -238,7 +187,7 @@ function WalletPage() {
           </span>
         </div>
 
-        {/* बीच में: फ़िल्टर अनुसार कुल कमाई (आपका नया अपडेट) */}
+        {/* बीच में: फ़िल्टर अनुसार कुल कमाई */}
         <div
           style={{
             display: 'flex',
@@ -259,7 +208,7 @@ function WalletPage() {
           </strong>
         </div>
 
-        {/* दाएँ: तारीख फ़िल्टर ड्रॉपडाउन (Photo 3 & Photo 4) */}
+        {/* दाएँ: तारीख फ़िल्टर ड्रॉपडाउन */}
         <div
           style={{
             display: 'flex',
