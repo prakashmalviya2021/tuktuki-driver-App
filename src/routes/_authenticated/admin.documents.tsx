@@ -62,6 +62,7 @@ function DocsAdmin() {
   const doc = q.data?.find((d) => d.id === sel) ?? q.data?.[0];
 
   const [url, setUrl] = useState<string | null>(null);
+  const [selectedSide, setSelectedSide] = useState<'front' | 'back'>('front');
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -74,23 +75,29 @@ function DocsAdmin() {
   const [reason, setReason] = useState<string>('Blurry photo');
   const [msg, setMsg] = useState('');
 
-  // नया डॉक्यूमेंट चुनने पर सब कुछ रीसेट करें
+  // नया डॉक्यूमेंट चुनने पर सब कुछ रीसेट करें और फ़ोटो लोड करें (Front / Back)
   useEffect(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
     setUrl(null);
+    setSelectedSide('front');
     setNum(doc?.document_number ?? '');
     setExp(doc?.expiry_date ?? '');
     setPlate(Boolean((doc?.dp?.custom_fields as Record<string, unknown> | undefined)?.['yellow_plate_verified']));
-    if (doc?.file_url) {
-      void supabase.storage
-        .from('driver-documents')
-        .createSignedUrl(doc.file_url, 600)
-        .then((r) => setUrl(r.data?.signedUrl ?? null));
-    }
-  }, [doc?.id]);
 
-  // माउस स्क्रोलर से ज़ूम इन / ज़ूम आउट (बाहर का पेज स्क्रोल नहीं होगा)
+    if (doc?.file_url) {
+      const parts = doc.file_url.split('|');
+      const targetPath = selectedSide === 'back' && parts[1] ? parts[1] : parts[0];
+      if (targetPath) {
+        void supabase.storage
+          .from('driver-documents')
+          .createSignedUrl(targetPath, 600)
+          .then((r) => setUrl(r.data?.signedUrl ?? null));
+      }
+    }
+  }, [doc?.id, selectedSide]);
+
+  // माउस स्क्रोलर से ज़ूम इन / ज़ूम आउट
   useEffect(() => {
     const el = canvasRef.current;
     if (!el) return;
@@ -105,7 +112,7 @@ function DocsAdmin() {
 
   // लेफ्ट माउस बटन से ड्रैग शुरू
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return; // केवल लेफ्ट क्लिक
+    if (e.button !== 0) return;
     setIsDragging(true);
     dragStartRef.current = {
       x: e.clientX,
@@ -274,6 +281,26 @@ function DocsAdmin() {
               </span>
             </div>
 
+            {/* Front व Backside फ़ोटो बदलने के बटन */}
+            {doc?.file_url && doc.file_url.includes('|') && (
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                <Button
+                  size="sm"
+                  variant={selectedSide === 'front' ? 'default' : 'outline'}
+                  onClick={() => setSelectedSide('front')}
+                >
+                  📄 सामने का फ़ोटो (Front)
+                </Button>
+                <Button
+                  size="sm"
+                  variant={selectedSide === 'back' ? 'default' : 'outline'}
+                  onClick={() => setSelectedSide('back')}
+                >
+                  📄 पीछे का फ़ोटो (Backside)
+                </Button>
+              </div>
+            )}
+
             <div
               ref={canvasRef}
               className="doc-canvas"
@@ -318,36 +345,65 @@ function DocsAdmin() {
               {doc.p ? `${doc.p.first_name} ${doc.p.last_name} · ${doc.p.phone}` : ''}
               {doc.dp?.vehicle_number ? ` · ${doc.dp.vehicle_number}` : ''}
             </span>
-            <label className="field">
-              <span>{t('Document number', 'दस्तावेज़ नंबर')}</span>
-              <input value={num} onChange={(e) => setNum(e.target.value)} />
-            </label>
-            <label className="field">
-              <span>{t('Expiry date', 'समाप्ति तिथि')}</span>
-              <input type="date" value={exp} onChange={(e) => setExp(e.target.value)} />
-            </label>
+
             {doc.document_type === 'RC' && (
-              <label className="check">
-                <input type="checkbox" checked={plate} onChange={(e) => setPlate(e.target.checked)} />
-                {t('Yellow commercial number plate checked', 'पीली कमर्शियल नंबर प्लेट जाँची')}
+              <label className="check-line" style={{ marginTop: '0.5rem' }}>
+                <input
+                  type="checkbox"
+                  checked={plate}
+                  onChange={(e) => setPlate(e.target.checked)}
+                />
+                <span>{t('Commercial yellow plate verified', 'कमर्शियल पीली नंबर प्लेट जाँची गई')}</span>
               </label>
             )}
-            <Button onClick={() => decide(true)} disabled={doc.document_type === 'RC' && !plate}>
-              <Check />
-              {t('Approve', 'स्वीकार करें')}
-            </Button>
-            <label className="field">
-              <span>{t('Rejection reason', 'अस्वीकृति का कारण')}</span>
+
+            <div className="field" style={{ marginTop: '0.75rem' }}>
+              <label>{t('Document number', 'दस्तावेज़ संख्या')}</label>
+              <input
+                type="text"
+                value={num}
+                onChange={(e) => setNum(e.target.value)}
+                placeholder="DL / RC / Aadhaar number"
+              />
+            </div>
+
+            <div className="field">
+              <label>{t('Expiry date', 'वैधता समाप्ति')}</label>
+              <input
+                type="date"
+                value={exp}
+                onChange={(e) => setExp(e.target.value)}
+              />
+            </div>
+
+            <div className="field">
+              <label>{t('Rejection reason (if rejecting)', 'अस्वीकृति का कारण (यदि रद्द कर रहे हों)')}</label>
               <select value={reason} onChange={(e) => setReason(e.target.value)}>
                 {reasons.map((r) => (
-                  <option key={r}>{r}</option>
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
                 ))}
               </select>
-            </label>
-            <Button variant="outline" onClick={() => decide(false)}>
-              <X />
-              {t('Reject', 'अस्वीकार करें')}
-            </Button>
+            </div>
+
+            <div className="action-row" style={{ marginTop: '1rem', display: 'flex', gap: '8px' }}>
+              <Button
+                variant="destructive"
+                onClick={() => void decide(false)}
+                style={{ flex: 1 }}
+              >
+                <X className="h-4 w-4 mr-1" />
+                {t('Reject', 'रद्द करें')}
+              </Button>
+              <Button
+                onClick={() => void decide(true)}
+                style={{ flex: 1 }}
+              >
+                <Check className="h-4 w-4 mr-1" />
+                {t('Approve', 'मंजूर करें')}
+              </Button>
+            </div>
           </div>
         </div>
       )}
