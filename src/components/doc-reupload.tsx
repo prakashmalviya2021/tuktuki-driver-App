@@ -351,9 +351,6 @@ export function DocReupload({ userId }: { userId: string }) {
       setSaving(false);
     }
   }
-
-  }
-
   // File Upload Row component with non-cropping preview
   const DocUploadField = ({
     label,
