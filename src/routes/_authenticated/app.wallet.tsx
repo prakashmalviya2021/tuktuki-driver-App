@@ -102,7 +102,7 @@ function WalletPage() {
         return itemDate >= start && itemDate <= end;
       }
 
-      return true; // 'all'
+      return true;
     });
   }, [w.data?.history, dateFilter, startDate, endDate]);
 
@@ -117,18 +117,18 @@ function WalletPage() {
   const redDues = balance < 0 ? Math.abs(balance) : 0;
 
   return (
-    <section className="app-page">
+    <section className="app-page" style={{ width: '100%', maxWidth: '100%', boxSizing: 'border-box', overflowX: 'hidden' }}>
       <h1>{t('My Wallet', 'बटुआ')}</h1>
 
       {/* पेमेंट लेने के लिए ड्राइवर की UPI ID व QR कोड (बैलेंस कार्ड के ऊपर) */}
       {w.data?.driver && w.data?.id && (
-        <div style={{ marginBottom: '1.25rem' }}>
+        <div style={{ marginBottom: '1.25rem', width: '100%', maxWidth: '100%' }}>
           <DriverUpiCard userId={w.data.id} name="Driver Partner" />
         </div>
       )}
 
       {/* बैलेंस (हरा) और बकाया (लाल) कार्ड */}
-      <div className="wallet-cards" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '1.25rem' }}>
+      <div className="wallet-cards" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '1.25rem', width: '100%' }}>
         <div
           className="stat-card"
           style={{
@@ -178,8 +178,9 @@ function WalletPage() {
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
-          marginTop: '1.5rem',
+          marginTop: '1.25rem',
           marginBottom: '0.75rem',
+          width: '100%',
         }}
       >
         <h2 style={{ margin: 0, fontSize: '1.15rem' }}>
@@ -215,40 +216,47 @@ function WalletPage() {
           className="panel"
           style={{
             display: 'flex',
-            flexWrap: 'wrap',
+            flexDirection: 'column',
             gap: '10px',
-            alignItems: 'center',
             marginBottom: '1rem',
             padding: '0.75rem',
+            width: '100%',
+            boxSizing: 'border-box',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Calendar size={16} className="text-muted-foreground" />
-            <span style={{ fontSize: '0.85rem' }}>{t('From', 'से')}:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
+            <Calendar size={16} className="text-muted-foreground shrink-0" />
+            <span style={{ fontSize: '0.85rem', flexShrink: 0 }}>{t('From', 'से')}:</span>
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               style={{
-                padding: '4px 8px',
+                flex: 1,
+                minWidth: 0,
+                padding: '5px 8px',
                 borderRadius: '6px',
                 border: '1px solid var(--border)',
                 fontSize: '0.85rem',
+                background: 'var(--background)',
               }}
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span style={{ fontSize: '0.85rem' }}>{t('To', 'तक')}:</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', width: '100%' }}>
+            <span style={{ fontSize: '0.85rem', flexShrink: 0 }}>{t('To', 'तक')}:</span>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               style={{
-                padding: '4px 8px',
+                flex: 1,
+                minWidth: 0,
+                padding: '5px 8px',
                 borderRadius: '6px',
                 border: '1px solid var(--border)',
                 fontSize: '0.85rem',
+                background: 'var(--background)',
               }}
             />
           </div>
@@ -261,51 +269,61 @@ function WalletPage() {
         style={{
           background: 'hsl(var(--muted) / 0.5)',
           padding: '0.75rem 1rem',
-          borderRadius: '8px',
+          borderRadius: '10px',
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'center',
           marginBottom: '1rem',
+          width: '100%',
+          boxSizing: 'border-box',
         }}
       >
         <span style={{ fontSize: '0.9rem', fontWeight: 500 }}>
           {t('Total Earnings in selected period', 'चुने हुए समय की कुल कमाई')}:
         </span>
-        <strong style={{ fontSize: '1.2rem', color: '#047857' }}>
+        <strong style={{ fontSize: '1.2rem', color: '#047857', flexShrink: 0 }}>
           ₹{totalFilteredEarnings}
         </strong>
       </div>
 
-      {/* राइड लिस्ट */}
+      {/* राइड लिस्ट - 100% मोबाइल फिटिंग कार्ड्स */}
       {filteredHistory.length === 0 ? (
         <p className="muted">{t('No rides found for this period.', 'इस समय में कोई राइड नहीं मिली।')}</p>
       ) : (
-        <div className="history-list" style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="history-list" style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
           {filteredHistory.map((trip) => {
             const isCompleted = trip.status === 'completed';
             const isCancelled = trip.status === 'cancelled';
             return (
               <div
                 key={trip.id}
-                className="panel"
                 style={{
-                  padding: '0.75rem 1rem',
+                  background: 'var(--card)',
+                  border: '1px solid var(--border)',
+                  borderRadius: '12px',
+                  padding: '0.85rem 1rem',
                   display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  gap: '12px',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  width: '100%',
+                  maxWidth: '100%',
+                  boxSizing: 'border-box',
+                  overflow: 'hidden',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
                 }}
               >
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
+                {/* ऊपरी पंक्ति: स्टेटस बैज + तारीख/समय और दाईं ओर किराया राशि */}
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                     <span
                       style={{
                         fontSize: '0.75rem',
-                        padding: '2px 6px',
+                        padding: '2px 8px',
                         borderRadius: '4px',
                         fontWeight: 600,
                         background: isCompleted ? '#dcfce7' : isCancelled ? '#fee2e2' : '#fef3c7',
                         color: isCompleted ? '#15803d' : isCancelled ? '#b91c1c' : '#b45309',
+                        textTransform: 'capitalize',
                       }}
                     >
                       {trip.status}
@@ -315,25 +333,29 @@ function WalletPage() {
                     </span>
                   </div>
 
-                  <p
-                    style={{
-                      margin: '2px 0 0',
-                      fontSize: '0.85rem',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                    }}
-                  >
-                    📍 {trip.pickup_address || 'Pickup'} ➔ {trip.drop_address || 'Drop'}
-                  </p>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: '1.2rem', fontWeight: 700, color: isCompleted ? '#047857' : 'inherit', lineHeight: 1.1 }}>
+                      ₹{trip.fare}
+                    </div>
+                    <div style={{ fontSize: '0.72rem', color: 'var(--muted-foreground)', textTransform: 'capitalize', marginTop: '2px' }}>
+                      {trip.payment_mode || 'cash'}
+                    </div>
+                  </div>
                 </div>
 
-                <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                  <div style={{ fontSize: '1.1rem', fontWeight: 700, color: isCompleted ? '#047857' : 'inherit' }}>
-                    ₹{trip.fare}
+                {/* पता पंक्ति: पिकअप व ड्रॉप अलग-अलग लाइनों में जो कभी स्क्रीन से बाहर नहीं जाएँगी */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.82rem', marginTop: '2px', wordBreak: 'break-word', overflowWrap: 'anywhere' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', lineHeight: 1.35 }}>
+                    <span style={{ color: '#16a34a', flexShrink: 0, marginTop: '2px' }}>🟢</span>
+                    <span style={{ color: 'var(--foreground)' }}>
+                      {trip.pickup_address || t('Pickup location', 'पिकअप स्थान')}
+                    </span>
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--muted-foreground)' }}>
-                    {trip.payment_mode || 'cash'}
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '6px', lineHeight: 1.35 }}>
+                    <span style={{ color: '#dc2626', flexShrink: 0, marginTop: '2px' }}>🔴</span>
+                    <span style={{ color: 'var(--muted-foreground)' }}>
+                      {trip.drop_address || t('Drop location', 'ड्रॉप स्थान')}
+                    </span>
                   </div>
                 </div>
               </div>
