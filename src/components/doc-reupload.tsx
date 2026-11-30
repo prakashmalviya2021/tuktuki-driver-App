@@ -255,7 +255,7 @@ export function DocReupload({ userId }: { userId: string }) {
     return path;
   }
 
-  async function handleSubmit(e: React.FormEvent) {
+    async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!vehicleNumber.trim()) {
       setMsg({ ok: false, text: t('Please enter vehicle number', 'गाड़ी नंबर दर्ज करें') });
@@ -274,20 +274,15 @@ export function DocReupload({ userId }: { userId: string }) {
     setMsg(null);
 
     try {
-      // 1. Update vehicle details in driver_profiles
-      const { error: pErr } = await supabase.from('driver_profiles').update({
-        vehicle_category: category,
-        vehicle_number: vehicleNumber.trim().toUpperCase(),
-        fuel_type: fuelType,
-        vehicle_make: finalMake,
-        vehicle_model: finalModel,
-        registration_year: parseInt(regYear, 10) || null,
-      }).eq('user_id', userId);
+      // 1. सभी दस्तावेज़ों की सूची तैयार करें
+      const docList: Array<{
+        document_type: string;
+        document_number?: string | null;
+        expiry_date?: string | null;
+        file_url?: string | null;
+      }> = [];
 
-      if (pErr) throw pErr;
-
-      // 2. Helper to upsert a document record
-      const upsertDoc = async (
+      const processDoc = async (
         docType: 'RC' | 'Driving License' | 'Aadhaar' | 'PAN' | 'Insurance' | 'Fitness' | 'Permit',
         docNum?: string,
         expDate?: string,
@@ -309,38 +304,45 @@ export function DocReupload({ userId }: { userId: string }) {
 
         const combinedUrl = [frontPath, backPath].filter(Boolean).join('|') || null;
 
-        // Skip if nothing provided and no existing doc
         if (!combinedUrl && !docNum && !expDate && !existing) return;
 
-        const payload = {
-          driver_id: userId,
+        docList.push({
           document_type: docType,
           document_number: docNum?.trim() || null,
           expiry_date: expDate || null,
-          file_url: combinedUrl,
-          status: 'pending',
-          rejection_reason: null,
-        };
-
-        if (existing) {
-          await supabase.from('driver_documents').update(payload).eq('id', existing.id);
-        } else {
-          await supabase.from('driver_documents').insert(payload);
-        }
+          file_url: combinedUrl || existing?.file_url || null,
+        });
       };
 
-      // Upsert each document
-      await upsertDoc('RC', rcNumber, undefined, rcFront, rcBack);
-      await upsertDoc('Driving License', dlNumber, dlExpiry, dlFront, dlBack);
-      await upsertDoc('Aadhaar', aadhaarNumber, undefined, aadhaarFront, aadhaarBack);
-      await upsertDoc('PAN', panNumber, undefined, panFront, panBack);
-      await upsertDoc('Insurance', undefined, insuranceExpiry, insuranceFront, insuranceBack);
-      if (fitnessExpiry) await upsertDoc('Fitness', undefined, fitnessExpiry);
-      if (permitExpiry) await upsertDoc('Permit', undefined, permitExpiry);
+      // सभी दस्तावेज़ प्रोसेस करें
+      await processDoc('RC', rcNumber, undefined, rcFront, rcBack);
+      await processDoc('Driving License', dlNumber, dlExpiry, dlFront, dlBack);
+      await processDoc('Aadhaar', aadhaarNumber, undefined, aadhaarFront, aadhaarBack);
+      await processDoc('PAN', panNumber, undefined, panFront, panBack);
+      await processDoc('Insurance', undefined, insuranceExpiry, insuranceFront, insuranceBack);
+      if (fitnessExpiry) await processDoc('Fitness', undefined, fitnessExpiry);
+      if (permitExpiry) await processDoc('Permit', undefined, permitExpiry);
 
-      setMsg({ ok: true, text: t('Details & documents updated successfully!', 'गाड़ी की जानकारी व कागज़ात सफलतापूर्वक सेव हो गए!') });
+      // 2. सुरक्षित सर्वर RPC कॉल करें
+      const { error: rpcErr } = await supabase.rpc('update_driver_credentials', {
+        p_vehicle_category: category,
+        p_vehicle_number: vehicleNumber.trim().toUpperCase(),
+        p_fuel_type: fuelType,
+        p_vehicle_make: finalMake,
+        p_vehicle_model: finalModel,
+        p_registration_year: parseInt(regYear, 10) || null,
+        p_documents: docList,
+      });
+
+      if (rpcErr) throw rpcErr;
+
+      setMsg({ 
+        ok: true, 
+        text: t('Details & documents updated! Verification is in progress.', 'गाड़ी की जानकारी व कागज़ात सफलतापूर्वक सेव हो गए! सत्यापन की जाँच जारी है।') 
+      });
       setIsEditing(false);
       void qc.invalidateQueries({ queryKey: ['driver-profile', userId] });
+      void qc.invalidateQueries({ queryKey: ['my-docs', userId] });
       void qc.invalidateQueries({ queryKey: ['my-profile'] });
       void docsQuery.refetch();
     } catch (err) {
@@ -348,6 +350,8 @@ export function DocReupload({ userId }: { userId: string }) {
     } finally {
       setSaving(false);
     }
+  }
+
   }
 
   // File Upload Row component with non-cropping preview
