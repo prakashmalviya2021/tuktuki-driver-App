@@ -193,9 +193,10 @@ export function SignupForm({ role, data }: { role: 'driver' | 'rider'; data: Dat
             ...(uploaded['pan_photo'] ? { file_url: uploaded['pan_photo'] } : {}),
             ...(values['pan_number'] ? { document_number: values['pan_number'] } : {}),
           },
-        ].filter(d => d.file_url || d.document_number || d.expiry_date);
+        ];
+        const presentDocuments = documents.filter(d => d.file_url || d.document_number || d.expiry_date);
 
-        await save({ data: { values: uploaded, terms, documents } });
+        await save({ data: { values: uploaded, terms, documents: presentDocuments } });
         setFinished(true);
       }
     } catch (err) {

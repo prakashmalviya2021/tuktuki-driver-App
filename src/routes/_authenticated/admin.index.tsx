@@ -89,11 +89,7 @@ function AdsAdmin() {
         for (let i = 0; i < fileList.length; i++) {
           const file = fileList[i];
           if (!file) continue;
-          const compressed = await compressImage(file, {
-            maxWidth: 1600,
-            maxHeight: 900,
-            quality: 0.82,
-          });
+          const compressed = await compressImage(file, 1600, 250);
 
           const ext = file.name.split(".").pop() || "jpg";
           const path = `ads/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
