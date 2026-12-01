@@ -274,6 +274,11 @@ export function DocReupload({ userId }: { userId: string }) {
     setMsg(null);
 
     try {
+      const parsedRegistrationYear = Number.parseInt(regYear, 10);
+      if (!Number.isInteger(parsedRegistrationYear)) {
+        throw new Error(t('Enter a valid registration year.', 'पंजीकरण का सही वर्ष दर्ज करें।'));
+      }
+
       // 1. सभी दस्तावेज़ों की सूची तैयार करें
       const docList: Array<{
         document_type: string;
@@ -330,7 +335,7 @@ export function DocReupload({ userId }: { userId: string }) {
         p_fuel_type: fuelType,
         p_vehicle_make: finalMake,
         p_vehicle_model: finalModel,
-        p_registration_year: parseInt(regYear, 10) || null,
+        p_registration_year: parsedRegistrationYear,
         p_documents: docList,
       });
 

@@ -20,9 +20,10 @@ const homeOptions = queryOptions({
 });
 
 export const Route = createFileRoute("/")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    role: search.role === 'driver' || search.role === 'rider' ? (search.role as 'driver' | 'rider') : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { role?: 'driver' | 'rider' } => {
+    const role = search['role'];
+    return role === 'driver' || role === 'rider' ? { role } : {};
+  },
   loader: ({ context }) => context.queryClient.ensureQueryData(homeOptions),
   head: () => ({
     meta: [
@@ -311,10 +312,17 @@ function Index() {
             {/* ड्राइवर बटन - सवारी ऐप में 100% छुपा रहेगा */}
             {activeRole !== 'rider' && (
               <Button variant="outline" size="lg" asChild>
-                <Link to={isLoggedIn ? "/app" : "/auth"} search={isLoggedIn ? undefined : { role: 'driver' }}>
-                  <CarFront />
-                  {isLoggedIn ? t('Driver Dashboard', 'ड्यूटी शुरू करें') : t('I am a Driver', 'मैं ड्राइवर हूँ')}
-                </Link>
+                {isLoggedIn ? (
+                  <Link to="/app" search={{ role: 'driver' }}>
+                    <CarFront />
+                    {t('Driver Dashboard', 'ड्यूटी शुरू करें')}
+                  </Link>
+                ) : (
+                  <Link to="/auth" search={{ role: 'driver' }}>
+                    <CarFront />
+                    {t('I am a Driver', 'मैं ड्राइवर हूँ')}
+                  </Link>
+                )}
               </Button>
             )}
           </div>

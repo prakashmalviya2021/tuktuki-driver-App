@@ -120,17 +120,17 @@ export function SignupForm({ role, data }: { role: 'driver' | 'rider'; data: Dat
         if (!result.data.session) { setConfirm(true); return; }
 
         const { data: validated } = await supabase.auth.getUser();
-        if (validated.user) {
-          setAccount(validated.user.id);
-          change('mobile', email.split('@')[0] ?? '');
-        }
+        const createdUser = validated.user;
+        if (!createdUser) throw new Error('Please sign in again.');
+        setAccount(createdUser.id);
+        change('mobile', email.split('@')[0] ?? '');
 
         if (role === 'rider') {
           await supabase.from('profiles').update({
             dob: values['dob'] || null,
             gender: values['gender'] || null,
             emergency_phone: values['emergency_phone'] || null
-          }).eq('id', validated.user!.id);
+          }).eq('id', createdUser.id);
           setFinished(true);
         } else {
           setStep(1);
@@ -161,13 +161,39 @@ export function SignupForm({ role, data }: { role: 'driver' | 'rider'; data: Dat
           uploaded[key] = path;
         }
 
-        const documents = [
-          { document_type: 'rc', file_url: uploaded['rc_photo'], document_number: values['vehicle_number'] },
-          { document_type: 'driving_license', file_url: uploaded['driving_license_photo'], document_number: values['driving_license_number'], expiry_date: values['dl_expiry_date'] },
-          { document_type: 'aadhaar', file_url: uploaded['aadhaar_photo'], document_number: values['aadhaar_number'] },
-          { document_type: 'insurance', file_url: uploaded['insurance_photo'], expiry_date: values['insurance_expiry_date'] },
-          { document_type: 'pan', file_url: uploaded['pan_photo'], document_number: values['pan_number'] },
-        ].filter(d => d.file_url || d.document_number);
+        const documents: Array<{
+          document_type: 'RC' | 'Driving License' | 'Aadhaar' | 'Insurance' | 'PAN';
+          file_url?: string;
+          document_number?: string;
+          expiry_date?: string;
+        }> = [
+          {
+            document_type: 'RC',
+            ...(uploaded['rc_photo'] ? { file_url: uploaded['rc_photo'] } : {}),
+            ...(values['vehicle_number'] ? { document_number: values['vehicle_number'] } : {}),
+          },
+          {
+            document_type: 'Driving License',
+            ...(uploaded['driving_license_photo'] ? { file_url: uploaded['driving_license_photo'] } : {}),
+            ...(values['driving_license_number'] ? { document_number: values['driving_license_number'] } : {}),
+            ...(values['dl_expiry_date'] ? { expiry_date: values['dl_expiry_date'] } : {}),
+          },
+          {
+            document_type: 'Aadhaar',
+            ...(uploaded['aadhaar_photo'] ? { file_url: uploaded['aadhaar_photo'] } : {}),
+            ...(values['aadhaar_number'] ? { document_number: values['aadhaar_number'] } : {}),
+          },
+          {
+            document_type: 'Insurance',
+            ...(uploaded['insurance_photo'] ? { file_url: uploaded['insurance_photo'] } : {}),
+            ...(values['insurance_expiry_date'] ? { expiry_date: values['insurance_expiry_date'] } : {}),
+          },
+          {
+            document_type: 'PAN',
+            ...(uploaded['pan_photo'] ? { file_url: uploaded['pan_photo'] } : {}),
+            ...(values['pan_number'] ? { document_number: values['pan_number'] } : {}),
+          },
+        ].filter(d => d.file_url || d.document_number || d.expiry_date);
 
         await save({ data: { values: uploaded, terms, documents } });
         setFinished(true);

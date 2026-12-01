@@ -88,6 +88,7 @@ function AdsAdmin() {
         const fileList = Array.from(files);
         for (let i = 0; i < fileList.length; i++) {
           const file = fileList[i];
+          if (!file) continue;
           const compressed = await compressImage(file, {
             maxWidth: 1600,
             maxHeight: 900,
@@ -148,7 +149,7 @@ function AdsAdmin() {
     }
   }
 
-  async function handleToggle(id: number | string, isCurrentActive: boolean) {
+  async function handleToggle(id: number, isCurrentActive: boolean) {
     await supabase
       .from("advertisements")
       .update({ status: isCurrentActive ? "paused" : "active" })
@@ -156,7 +157,7 @@ function AdsAdmin() {
     void ads.refetch();
   }
 
-  async function handleDelete(id: number | string, path: string) {
+  async function handleDelete(id: number, path: string) {
     if (!confirm(t("Delete this ad?", "क्या आप इस विज्ञापन को हटाना चाहते हैं?"))) return;
     if (path && path !== "text" && !/^https?:/.test(path)) {
       try {
@@ -180,12 +181,12 @@ function AdsAdmin() {
     setLocating(true);
     try {
       const pos = await currentPosition();
-      const name = await reverseGeocode(pos.lat, pos.lng);
+      const name = await reverseGeocode(pos);
       setF((prev) => ({
         ...prev,
         city: name ? (name.split(",")[0] ?? name) : prev.city,
-        lat: pos.lat.toFixed(5),
-        lng: pos.lng.toFixed(5),
+        lat: pos[0].toFixed(5),
+        lng: pos[1].toFixed(5),
       }));
     } catch (err: any) {
       alert(err?.message || "लोकेशन नहीं मिल सकी");
