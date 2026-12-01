@@ -46,14 +46,14 @@ function AuthPage() {
       const { data, error: userError } = await supabase.auth.getUser();
       if (userError || !data.user) throw new Error('Please try signing in again.');
 
-      // ड्राइवर प्रोफ़ाइल की जाँच
+            // ड्राइवर प्रोफ़ाइल की जाँच: यदि प्रोफ़ाइल नहीं है या अधूरी है, तो सीधे गाड़ी व दस्तावेज़ फ़ॉर्म पर भेजें
       const { data: dp } = await supabase
         .from('driver_profiles')
         .select('terms_accepted')
         .eq('user_id', data.user.id)
         .maybeSingle();
 
-      if (dp && !dp.terms_accepted) {
+      if (!dp || !dp.terms_accepted) {
         await navigate({ to: '/signup/$role', params: { role: 'driver' } });
       } else {
         await navigate({ to: '/app' });
