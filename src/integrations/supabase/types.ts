@@ -30,6 +30,7 @@ export type Database = {
           target_longitude: number | null
           target_radius_km: number
         }
+        ComputedFields: never
         Insert: {
           banner_url: string
           created_at?: string
@@ -71,6 +72,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_number: string
           bank_name: string
@@ -105,6 +107,7 @@ export type Database = {
           is_active: boolean
           message: string
         }
+        ComputedFields: never
         Insert: {
           audience?: string
           created_at?: string
@@ -134,6 +137,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           document_number?: string | null
@@ -163,7 +167,7 @@ export type Database = {
       driver_profiles: {
         Row: {
           created_at: string
-          custom_fields: Json
+          custom_fields: NonNullable<Json>
           duty_status: string
           frozen_until: string | null
           fuel_type: string | null
@@ -183,9 +187,10 @@ export type Database = {
           vehicle_number: string | null
           vehicle_subtype: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          custom_fields?: Json
+          custom_fields?: NonNullable<Json>
           duty_status?: string
           frozen_until?: string | null
           fuel_type?: string | null
@@ -207,7 +212,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          custom_fields?: Json
+          custom_fields?: NonNullable<Json>
           duty_status?: string
           frozen_until?: string | null
           fuel_type?: string | null
@@ -243,6 +248,7 @@ export type Database = {
           upi_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           updated_at?: string
           upi_id: string
@@ -291,6 +297,7 @@ export type Database = {
           vehicle_number: string
           vehicle_photo_url: string | null
         }
+        ComputedFields: never
         Insert: {
           aadhar_url?: string | null
           created_at?: string
@@ -356,6 +363,7 @@ export type Database = {
           per_km: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           base_fare: number
           category: string
@@ -385,11 +393,12 @@ export type Database = {
           is_required: boolean
           label_en: string
           label_hi: string | null
-          options: Json
+          options: NonNullable<Json>
           sort_order: number
           step: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           field_key: string
@@ -400,7 +409,7 @@ export type Database = {
           is_required?: boolean
           label_en: string
           label_hi?: string | null
-          options?: Json
+          options?: NonNullable<Json>
           sort_order?: number
           step?: string
           updated_at?: string
@@ -415,7 +424,7 @@ export type Database = {
           is_required?: boolean
           label_en?: string
           label_hi?: string | null
-          options?: Json
+          options?: NonNullable<Json>
           sort_order?: number
           step?: string
           updated_at?: string
@@ -433,6 +442,7 @@ export type Database = {
           trip_id: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           account?: string
           amount: number
@@ -483,6 +493,7 @@ export type Database = {
           photo_path: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dob?: string | null
@@ -524,6 +535,7 @@ export type Database = {
           sos_triggered: boolean | null
           status: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           customer_id?: string | null
@@ -584,6 +596,7 @@ export type Database = {
           user_id: string | null
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string | null
           category: string
@@ -620,6 +633,7 @@ export type Database = {
           driver_id: string
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           driver_id: string
@@ -649,6 +663,7 @@ export type Database = {
           stars: number
           trip_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -684,7 +699,7 @@ export type Database = {
           driver_id: string | null
           driver_travelled_km: number
           drop_address: string
-          drop_changes: Json
+          drop_changes: NonNullable<Json>
           drop_lat: number | null
           drop_lng: number | null
           fare: number
@@ -704,6 +719,7 @@ export type Database = {
           updated_at: string
           vehicle_category: string
         }
+        ComputedFields: never
         Insert: {
           cancel_reason?: string | null
           cancelled_by?: string | null
@@ -712,7 +728,7 @@ export type Database = {
           driver_id?: string | null
           driver_travelled_km?: number
           drop_address: string
-          drop_changes?: Json
+          drop_changes?: NonNullable<Json>
           drop_lat?: number | null
           drop_lng?: number | null
           fare: number
@@ -740,7 +756,7 @@ export type Database = {
           driver_id?: string | null
           driver_travelled_km?: number
           drop_address?: string
-          drop_changes?: Json
+          drop_changes?: NonNullable<Json>
           drop_lat?: number | null
           drop_lng?: number | null
           fare?: number
@@ -783,6 +799,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -801,6 +818,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           updated_at?: string
@@ -833,6 +851,7 @@ export type Database = {
           last_name: string
           phone: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dob?: string | null
@@ -865,6 +884,7 @@ export type Database = {
           model: string
           subtype: string
         }
+        ComputedFields: never
         Insert: {
           category: string
           id?: string
@@ -891,6 +911,7 @@ export type Database = {
           total_earnings: number | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           company_commission_earned?: number | null
           current_balance?: number | null
@@ -929,18 +950,26 @@ export type Database = {
         Args: { _amount: number; _driver_id: string; _trip_id: string }
         Returns: undefined
       }
+      admin_delete_account_by_mobile: {
+        Args: { p_mobile: string }
+        Returns: Json
+      }
+      admin_manage_user_account: {
+        Args: { p_action: string; p_mobile: string }
+        Returns: Json
+      }
       admin_topup_wallet: {
         Args: { _admin: string; _amount: number; _phone: string }
         Returns: number
       }
-      become_driver: { Args: never; Returns: undefined }
+      become_driver: { Args: Record<PropertyKey, never>; Returns: undefined }
       cancel_my_trip: { Args: { _trip_id: string }; Returns: undefined }
       cancel_trip_with_reason: {
         Args: { _reason: string; _trip_id: string }
         Returns: undefined
       }
       complete_cash_trip: { Args: { _trip_id: string }; Returns: undefined }
-      delete_my_account: { Args: never; Returns: Json }
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -949,7 +978,7 @@ export type Database = {
         Returns: boolean
       }
       my_dispatch_trips: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           cancel_reason: string | null
           cancelled_by: string | null
@@ -958,7 +987,7 @@ export type Database = {
           driver_id: string | null
           driver_travelled_km: number
           drop_address: string
-          drop_changes: Json
+          drop_changes: NonNullable<Json>
           drop_lat: number | null
           drop_lng: number | null
           fare: number
@@ -985,8 +1014,9 @@ export type Database = {
           isSetofReturn: true
         }
       }
-      my_driver_rating: { Args: never; Returns: Json }
+      my_driver_rating: { Args: Record<PropertyKey, never>; Returns: Json }
       pass_trip: { Args: { _trip_id: string }; Returns: undefined }
+      quit_driver_role: { Args: Record<PropertyKey, never>; Returns: Json }
       rate_trip: {
         Args: { _comment: string; _stars: number; _trip_id: string }
         Returns: undefined
@@ -1009,6 +1039,18 @@ export type Database = {
       }
       trip_driver_location: { Args: { _trip_id: string }; Returns: Json }
       trip_party: { Args: { _trip_id: string }; Returns: Json }
+      update_driver_credentials: {
+        Args: {
+          p_documents: Json
+          p_fuel_type: string
+          p_registration_year: number
+          p_vehicle_category: string
+          p_vehicle_make: string
+          p_vehicle_model: string
+          p_vehicle_number: string
+        }
+        Returns: Json
+      }
       update_my_location: {
         Args: { _lat: number; _lng: number }
         Returns: undefined
