@@ -23,6 +23,7 @@ import { Route as AuthenticatedAdminBroadcastsRouteImport } from './routes/_auth
 import { Route as AuthenticatedAdminDocumentsRouteImport } from './routes/_authenticated/admin.documents'
 import { Route as AuthenticatedAdminFaresRouteImport } from './routes/_authenticated/admin.fares'
 import { Route as AuthenticatedAdminFieldsRouteImport } from './routes/_authenticated/admin.fields'
+import { Route as AuthenticatedAdminSupportRouteImport } from './routes/_authenticated/admin.support'
 import { Route as AuthenticatedAdminWalletRouteImport } from './routes/_authenticated/admin.wallet'
 import { Route as AuthenticatedAppIndexRouteImport } from './routes/_authenticated/app.index'
 import { Route as AuthenticatedAppProfileRouteImport } from './routes/_authenticated/app.profile'
@@ -100,6 +101,12 @@ const AuthenticatedAdminFieldsRoute =
     path: '/fields',
     getParentRoute: () => AuthenticatedAdminRoute,
   } as any)
+const AuthenticatedAdminSupportRoute =
+  AuthenticatedAdminSupportRouteImport.update({
+    id: '/support',
+    path: '/support',
+    getParentRoute: () => AuthenticatedAdminRoute,
+  } as any)
 const AuthenticatedAdminWalletRoute =
   AuthenticatedAdminWalletRouteImport.update({
     id: '/wallet',
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/admin/documents': typeof AuthenticatedAdminDocumentsRoute
   '/admin/fares': typeof AuthenticatedAdminFaresRoute
   '/admin/fields': typeof AuthenticatedAdminFieldsRoute
+  '/admin/support': typeof AuthenticatedAdminSupportRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/app/profile': typeof AuthenticatedAppProfileRoute
   '/app/wallet': typeof AuthenticatedAppWalletRoute
@@ -152,6 +160,7 @@ export interface FileRoutesByTo {
   '/admin/documents': typeof AuthenticatedAdminDocumentsRoute
   '/admin/fares': typeof AuthenticatedAdminFaresRoute
   '/admin/fields': typeof AuthenticatedAdminFieldsRoute
+  '/admin/support': typeof AuthenticatedAdminSupportRoute
   '/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/app/profile': typeof AuthenticatedAppProfileRoute
   '/app/wallet': typeof AuthenticatedAppWalletRoute
@@ -173,6 +182,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/documents': typeof AuthenticatedAdminDocumentsRoute
   '/_authenticated/admin/fares': typeof AuthenticatedAdminFaresRoute
   '/_authenticated/admin/fields': typeof AuthenticatedAdminFieldsRoute
+  '/_authenticated/admin/support': typeof AuthenticatedAdminSupportRoute
   '/_authenticated/admin/wallet': typeof AuthenticatedAdminWalletRoute
   '/_authenticated/app/profile': typeof AuthenticatedAppProfileRoute
   '/_authenticated/app/wallet': typeof AuthenticatedAppWalletRoute
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/admin/documents'
     | '/admin/fares'
     | '/admin/fields'
+    | '/admin/support'
     | '/admin/wallet'
     | '/app/profile'
     | '/app/wallet'
@@ -211,6 +222,7 @@ export interface FileRouteTypes {
     | '/admin/documents'
     | '/admin/fares'
     | '/admin/fields'
+    | '/admin/support'
     | '/admin/wallet'
     | '/app/profile'
     | '/app/wallet'
@@ -231,6 +243,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/documents'
     | '/_authenticated/admin/fares'
     | '/_authenticated/admin/fields'
+    | '/_authenticated/admin/support'
     | '/_authenticated/admin/wallet'
     | '/_authenticated/app/profile'
     | '/_authenticated/app/wallet'
@@ -348,6 +361,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminFieldsRouteImport
       parentRoute: typeof AuthenticatedAdminRoute
     }
+    '/_authenticated/admin/support': {
+      id: '/_authenticated/admin/support'
+      path: '/support'
+      fullPath: '/admin/support'
+      preLoaderRoute: typeof AuthenticatedAdminSupportRouteImport
+      parentRoute: typeof AuthenticatedAdminRoute
+    }
     '/_authenticated/admin/wallet': {
       id: '/_authenticated/admin/wallet'
       path: '/wallet'
@@ -384,6 +404,7 @@ interface AuthenticatedAdminRouteChildren {
   AuthenticatedAdminDocumentsRoute: typeof AuthenticatedAdminDocumentsRoute
   AuthenticatedAdminFaresRoute: typeof AuthenticatedAdminFaresRoute
   AuthenticatedAdminFieldsRoute: typeof AuthenticatedAdminFieldsRoute
+  AuthenticatedAdminSupportRoute: typeof AuthenticatedAdminSupportRoute
   AuthenticatedAdminWalletRoute: typeof AuthenticatedAdminWalletRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
 }
@@ -393,6 +414,7 @@ const AuthenticatedAdminRouteChildren: AuthenticatedAdminRouteChildren = {
   AuthenticatedAdminDocumentsRoute: AuthenticatedAdminDocumentsRoute,
   AuthenticatedAdminFaresRoute: AuthenticatedAdminFaresRoute,
   AuthenticatedAdminFieldsRoute: AuthenticatedAdminFieldsRoute,
+  AuthenticatedAdminSupportRoute: AuthenticatedAdminSupportRoute,
   AuthenticatedAdminWalletRoute: AuthenticatedAdminWalletRoute,
   AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
 }
