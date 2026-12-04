@@ -697,8 +697,8 @@ function PhotoButtons({
   captureMode = 'environment',
 }: {
   frontKey: string;
-  file?: File;
-  previewUrl?: string;
+  file?: File | undefined;
+  previewUrl?: string | undefined;
   onSelect: (file: File | undefined, key: string) => void;
   onRemove: (key: string) => void;
   frontLabel: string;
