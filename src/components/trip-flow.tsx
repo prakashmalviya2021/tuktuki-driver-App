@@ -165,15 +165,23 @@ export function DriverRequests() {
     };
   }, []);
 
-  const live = reqs.data ?? [];
+    const live = reqs.data ?? [];
   useEffect(() => {
     const fresh = live.filter(r => !seen.has(r.id));
     if (fresh.length) {
-      startRideAlert(30);
+      const top = fresh[0];
+      startRideAlert(30, {
+        id: top.id,
+        fare: top.fare,
+        pickup: top.pickup_address,
+        drop: top.drop_address,
+        category: top.vehicle_category,
+      });
       setSeen(s => new Set([...s, ...fresh.map(r => r.id)]));
     }
     if (!live.length) stopRideAlert();
   }, [live.map(r => r.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   if (active.data) return <DriverActive trip={active.data} />;
 
