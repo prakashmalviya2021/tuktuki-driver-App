@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "fare read" ON public.fare_settings;
