@@ -7,7 +7,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useLanguage } from '@/components/language';
 import { useAdVisibility } from '@/components/ad-visibility';
 import { DriverRequests, useTripRealtime } from '@/components/trip-flow';
-
+import { unlockAlertSound } from '@/lib/ride-alert';
 export const Route = createFileRoute('/_authenticated/app/')({
   head: () => ({
     meta: [
@@ -89,6 +89,12 @@ function DriverHome() {
 
       // 1. अगर ऑनलाइन जाना है, तभी तुरंत लोकेशन लें (30 सेकंड रीसेंट कैश से मात्र 0.3 सेकंड में काम हो जाएगा)
       if (next === 'online') {
+              unlockAlertSound();
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
+        try {
+          await Notification.requestPermission();
+        } catch { /* ignore */ }
+      }
         const pos = await new Promise<[number, number]>((resolve, reject) => {
           if (!navigator.geolocation) return reject(new Error('no gps'));
           navigator.geolocation.getCurrentPosition(
